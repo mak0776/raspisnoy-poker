@@ -23,7 +23,11 @@ jobs:
 
       - name: Decode google-services.json
         run: |
+          mkdir -p app
           echo "$ANDROID_GOOGLE_SERVICES_JSON" | base64 --decode > app/google-services.json
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
 
       - name: Build APK
         run: ./gradlew assembleDebug
