@@ -676,7 +676,7 @@ function botChooseCard(seat){
  }).sort((a,b)=>a.value-b.value);
  let chosen=scored[0].card;
  if(chosen==="JR"||chosen==="JB"){
-  if(current.length)const leadEntry=current.find(x=>x.card!=="JR"&&x.card!=="JB")||current[0];const led=entrySuit(leadEntry,s.trump);let best=current[0];for(const x of current.slice(1))if(beatsEntry(x,best,led,s.trump,s.jokerHigh))best=x;return {card:chosen,call:best.seat!==seat?{type:"beat"}:{type:"discard"}};
+  if(current.length){const leadEntry=current.find(x=>x.card!=="JR"&&x.card!=="JB")||current[0];const led=entrySuit(leadEntry,s.trump);let best=current[0];for(const x of current.slice(1))if(beatsEntry(x,best,led,s.trump,s.jokerHigh))best=x;return {card:chosen,call:best.seat!==seat?{type:"beat"}:{type:"discard"}};}
   return {card:chosen,call:s.trump?{type:"highest_trump"}:{type:"highest_suit",suit:SUITS.slice().sort((a,b)=>hand.filter(c=>suit(c)===b).length-hand.filter(c=>suit(c)===a).length)[0]}};
  }
  return {card:chosen,call:null};
