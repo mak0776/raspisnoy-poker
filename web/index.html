@@ -113,6 +113,33 @@ body{background:radial-gradient(ellipse at 50% 20%,#183f2c 0,#091b13 58%,#030b08
  .felt-table .trump-card{width:41px;height:58px}
  .felt-table .tablecards{transform:translateY(17px);min-height:82px}
 }
+
+/* Keep every player's fan on the outer rim and clear the centre for the trick. */
+.felt-table{grid-template-columns:minmax(185px,1fr) minmax(280px,1.7fr) minmax(185px,1fr)}
+.felt-table .seat:nth-child(1) .seat-hand{left:auto;right:calc(100% + 9px);top:50%;transform:translateY(-50%) rotate(-90deg);transform-origin:right center}
+.felt-table .seat:nth-child(2) .seat-hand{top:auto;bottom:calc(100% + 9px);left:50%;transform:translateX(-50%)}
+.felt-table .seat:nth-child(3) .seat-hand{right:auto;left:calc(100% + 9px);top:50%;transform:translateY(-50%) rotate(90deg);transform-origin:left center}
+.felt-table .seat:nth-child(4) .seat-hand{bottom:auto;top:calc(100% + 9px);left:50%;transform:translateX(-50%)}
+.felt-table .trump-display{left:50%;top:37%;transform:translate(-50%,-50%);z-index:6}
+.felt-table .tablecards{align-self:end;justify-self:center;width:min(100%,520px);min-height:132px;margin-bottom:5px;padding:12px 18px}
+@media(max-width:760px){
+ .felt-table{grid-template-columns:minmax(88px,1fr) minmax(112px,1.15fr) minmax(88px,1fr)}
+ .felt-table .seat:nth-child(1) .seat-hand{left:auto;right:calc(100% + 3px);top:50%;transform:translateY(-50%) rotate(-90deg) scale(.72)!important;transform-origin:right center}
+ .felt-table .seat:nth-child(2) .seat-hand{top:auto;bottom:calc(100% + 4px);left:50%;transform:translateX(-50%) scale(.78)!important}
+ .felt-table .seat:nth-child(3) .seat-hand{right:auto;left:calc(100% + 3px);top:50%;transform:translateY(-50%) rotate(90deg) scale(.72)!important;transform-origin:left center}
+ .felt-table .seat:nth-child(4) .seat-hand{bottom:auto;top:calc(100% + 4px);left:50%;transform:translateX(-50%) scale(.78)!important}
+ .felt-table .trump-display{left:50%;top:32%;transform:translate(-50%,-50%)}
+ .felt-table .tablecards{align-self:end;width:100%;min-height:112px;margin-bottom:3px;padding:6px 4px}
+}
+@media(max-width:430px){
+ .felt-table{grid-template-columns:minmax(76px,1fr) minmax(92px,1fr) minmax(76px,1fr)}
+ .felt-table .seat:nth-child(1) .seat-hand{right:calc(100% + 1px);transform:translateY(-50%) rotate(-90deg) scale(.64)!important}
+ .felt-table .seat:nth-child(2) .seat-hand{bottom:calc(100% + 3px);transform:translateX(-50%) scale(.68)!important}
+ .felt-table .seat:nth-child(3) .seat-hand{left:calc(100% + 1px);transform:translateY(-50%) rotate(90deg) scale(.64)!important}
+ .felt-table .seat:nth-child(4) .seat-hand{top:calc(100% + 3px);transform:translateX(-50%) scale(.68)!important}
+ .felt-table .trump-display{top:30%}
+ .felt-table .tablecards{min-height:102px}
+}
 </style></head><body><main class="wrap"><header class="brand"><h1>♠ РАСПИСНОЙ ПОКЕР ♣</h1><p>Четыре игрока · одна комната · общая игра</p></header>
 <section id="home" class="panel"><h2 class="section-title">Начать игру</h2><label class="muted">Ваше имя</label><div class="row"><input id="playerName" class="grow" maxlength="18" placeholder="Введите имя"><button id="createBtn">Создать комнату</button></div><div style="height:14px"></div><label class="muted">Код комнаты</label><div class="row"><input id="roomCodeInput" class="grow" maxlength="6" placeholder="6 символов" autocapitalize="characters"><button id="joinBtn" class="secondary">Войти</button></div><div id="homeMsg" class="status hidden"></div></section>
 <section id="room" class="hidden"><div class="panel"><div class="topline"><div><div class="muted">Комната</div><div style="font-size:28px;color:var(--gold);font-weight:850;letter-spacing:.12em" id="roomCode"></div></div><div class="actions"><button id="copyBtn" class="secondary">Скопировать код</button><button id="leaveBtn" class="danger">Выйти</button></div></div><p class="muted" id="roomHint">Отправьте код трём друзьям.</p><div class="seats" id="seats"></div></div>
@@ -159,7 +186,7 @@ if(a.type==="play"&&s.phase==="playing"&&s.turn===seat){const hand=s.hands[seat]
 if(a.type==="save"&&s.phase==="round_end"&&seat===0){if(s.controlGame){s.phase="finished";s.hands=[[],[],[],[]];say("Контрольная игра завершена. Итоговый счёт зафиксирован.");broadcast();return}if((s.roundGames||0)>=4){s.roundGames=0;s.roundScores=[0,0,0,0];s.roundTricks=[0,0,0,0];s.obligationGames=0;s.obligationTricks=[0,0,0,0]}s.phase="lobby";s.players.forEach(x=>x.ready=false);s.round++;s.hands=[[],[],[],[]];s.trick=[];s.trickPiles=[];s.bids=[null,null,null,null];s.blindBids=[false,false,false,false];s.openedHands=[false,false,false,false];s.tricks=[0,0,0,0];s.winner=null;s.dealer=(s.dealer+1)%4;broadcast();return}
 if(a.type==="next"&&s.phase==="round_end"&&seat===0){broadcast()}
 }
-function legalCards(hand,trick,trump){if(!trick.length)return hand;const announcement=[...trick].reverse().find(x=>(x.card==="JR"||x.card==="JB")&&x.call&&x.call.type!=="discard");const call=announcement?.call;let requiredSuit=null;if(call?.type==="highest_trump")requiredSuit=trump;else if(call?.type==="highest_suit")requiredSuit=call.suit;if(requiredSuit){const suited=hand.filter(c=>suit(c)===requiredSuit);if(suited.length){const highest=Math.max(...suited.map(rank));return suited.filter(c=>rank(c)===highest)}return hand}const lead=suit(trick[0].card);if(!lead)return hand;const same=hand.filter(c=>suit(c)===lead);if(same.length)return same;if(trump){const ts=hand.filter(c=>suit(c)===trump);if(ts.length)return ts}return hand}
+function legalCards(hand,trick,trump){const jokers=hand.filter(c=>c==="JR"||c==="JB");if(!trick.length)return hand;const announcement=[...trick].reverse().find(x=>(x.card==="JR"||x.card==="JB")&&x.call&&x.call.type!=="discard");const call=announcement?.call;let requiredSuit=null;if(call?.type==="highest_trump")requiredSuit=trump;else if(call?.type==="highest_suit")requiredSuit=call.suit;if(requiredSuit){const suited=hand.filter(c=>suit(c)===requiredSuit);if(suited.length){const highest=Math.max(...suited.map(rank));return [...suited.filter(c=>rank(c)===highest),...jokers]}return hand}const lead=suit(trick[0].card);if(!lead)return hand;const same=hand.filter(c=>suit(c)===lead);if(same.length)return [...same,...jokers];if(trump){const ts=hand.filter(c=>suit(c)===trump);if(ts.length)return [...ts,...jokers]}return hand}
 function playCard(card,call=null){pendingJoker=null;$("jokerChoice").classList.add("hidden");sendHost({type:"play",card,call})}
 function chooseJoker(card){pendingJoker=card;const box=$("jokerChoice");box.classList.remove("hidden");box.innerHTML='<strong>Как разыграть джокер?</strong><div class="actions" style="margin-top:9px"><button type="button" onclick="playCard(&quot;'+card+'&quot;,{type:&quot;highest_trump&quot;})" '+(!roomState?.trump?'disabled':'')+'>Высший козырь</button><button type="button" class="secondary" onclick="showSuitChoice(&quot;'+card+'&quot;)">Высшая масть</button><button type="button" class="secondary" onclick="playCard(&quot;'+card+'&quot;,{type:&quot;discard&quot;})">Просто сбросить</button><button type="button" class="danger" onclick="cancelJoker()">Отмена</button></div><div id="jokerSuits" class="actions" style="margin-top:8px"></div>'}
 function showSuitChoice(card){const el=$("jokerSuits");el.innerHTML='<span style="width:100%">Выберите масть:</span>'+SUITS.map(s=>'<button type="button" class="secondary" onclick="playCard(&quot;'+card+'&quot;,{type:&quot;highest_suit&quot;,suit:&quot;'+s+'&quot;})">'+SYMBOL[s]+' '+({S:"Пики",H:"Червы",D:"Бубны",C:"Трефы"}[s])+'</button>').join("")}
