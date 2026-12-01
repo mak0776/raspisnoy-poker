@@ -51,12 +51,63 @@ $("trickArea").innerHTML=s.trick.length?s.trick.map(x=>'<span class="playcard '+
 const bid=$("bidArea");bid.classList.toggle("hidden",s.phase!=="bidding"||s.turn!==me);$("bidButtons").innerHTML="";if(s.phase==="bidding"&&s.turn===me)for(let n=0;n<=s.cards;n++){const b=document.createElement("button");b.textContent=n;b.onclick=()=>sendHost({type:"bid",value:n});$("bidButtons").append(b)}
 $("handArea").classList.toggle("hidden",s.phase==="round_end");$("hand").innerHTML=(s.hands[me]||[]).map(c=>{const legal=s.phase==="playing"&&s.turn===me&&legalCards(s.hands[me],s.trick,s.trump).includes(c);const red=suit(c)==="H"||suit(c)==="D";return '<button class="card '+(c==="JR"||c==="JB"?"joker":red?"red":"")+'" '+(!legal?"disabled":"")+' onclick="sendHost({type:\'play\',card:\''+c+'\'})"><small>'+cardText(c)+'</small><span class="big">'+(c==="JR"||c==="JB"?"★":SYMBOL[suit(c)])+'</span><small>'+(c==="JR"||c==="JB"?"ДЖОКЕР":"")+'</small></button>'}).join("");
 $("scoreArea").classList.toggle("hidden",s.phase!=="round_end"||me!==0);$("nextRound").classList.add("hidden");if(s.phase==="round_end"&&me===0){$("scoreInputs").innerHTML=s.players.map((p,i)=>'<label>'+esc(p.name)+'<input type="number" id="score'+i+'" value="0"></label>').join("")}
+}
 $("scoreboard").innerHTML=roomState.results.length?roomState.results.map(r=>'<div>Раунд '+r.round+' · '+esc(r.mode)+': '+r.scores.map((v,i)=>esc(r.names[i])+': '+v).join(" | ")+'</div>').join(""):"Пока нет записанных результатов";
 }
 async function makePeer(id){return new Promise((resolve,reject)=>{peer=new Peer(id,{debug:0});peer.on("open",resolve);peer.on("error",reject)})}
 function showRoom(){ $("home").classList.add("hidden");$("room").classList.remove("hidden")}
-$("createBtn").onclick=async()=>{name=$("playerName").value.trim();if(!name)return msg("Введите имя.");roomCode=code();host=true;mySeat=0;hostPeerId="rpk-"+roomCode.toLowerCase();$("createBtn").disabled=true;try{await makePeer(hostPeerId);roomState=freshState();roomState.players[0]={seat:0,name,ready:false,online:true};peer.on("connection",conn=>{conn.on("data",data=>{if(data.type==="hello"){let seat=roomState.players.findIndex((p,i)=>i>0&&!p.name);if(seat<0){conn.send({type:"error",message:"Комната заполнена"});conn.close();return}roomState.players[seat]={seat,name:data.name,ready:false,online:true};connections.set(seat,conn);conn.send({type:"welcome",seat,code:roomCode,view:viewFor(seat)});broadcast()}else if(data.type==="action"){const seat=[...connections.entries()].find(([s,c])=>c===conn)?.[0];if(seat!==undefined)handleAction(seat,data.action)}});conn.on("close",()=>{const seat=[...connections.entries()].find(([s,c])=>c===conn)?.[0];if(seat!==undefined){roomState.players[seat].online=false;roomState.players[seat].ready=false;connections.delete(seat);broadcast()}})});render()}catch(e){msg("Не удалось открыть комнату. Возможно, код занят. Попробуйте ещё раз.");$("createBtn").disabled=false;host=false}};
-$("joinBtn").onclick=async()=>{name=$("playerName").value.trim();roomCode=$("roomCodeInput").value.trim().toUpperCase();if(!name||roomCode.length!==6)return msg("Введите имя и шестизначный код.");$("joinBtn").disabled=true;try{await makePeer();hostConn=peer.connect("rpk-"+roomCode.toLowerCase(),{reliable:true});hostConn.on("open",()=>hostConn.send({type:"hello",name}));hostConn.on("data",data=>{if(data.type==="welcome"){mySeat=data.seat;roomState=data.view;render()}else if(data.type==="view"){roomState=data.view;render()}else if(data.type==="error")msg(data.message)});hostConn.on("error",()=>msg("Не удалось подключиться к комнате."));hostConn.on("close",()=>msg("Связь с ведущим потеряна."))}catch(e){msg("Не удалось подключиться. Проверьте код и попробуйте снова.")}$("joinBtn").disabled=false};
+$("createBtn").onclick=async()=>{
+ name=$("playerName").value.trim();
+ if(!name){msg("Введите имя.");return;}
+ roomCode=code();host=true;mySeat=0;hostPeerId="rpk-"+roomCode.toLowerCase();
+ $("createBtn").disabled=true;
+ try{
+  await makePeer(hostPeerId);
+  roomState=freshState();
+  roomState.players[0]={seat:0,name,ready:false,online:true};
+  peer.on("connection",conn=>{
+   let seat=-1;
+   conn.on("data",data=>{
+    if(data.type==="hello"){
+     seat=roomState.players.findIndex((p,i)=>i>0&&!p.name);
+     if(seat<0){conn.send({type:"error",message:"Комната заполнена"});conn.close();return;}
+     roomState.players[seat]={seat,name:data.name,ready:false,online:true};
+     connections.set(seat,conn);
+     conn.send({type:"welcome",seat,code:roomCode,view:viewFor(seat)});
+     broadcast();
+    }else if(data.type==="action"&&seat>=0){handleAction(seat,data.action);}
+   });
+   conn.on("close",()=>{
+    if(seat>=0&&roomState){
+     roomState.players[seat].online=false;roomState.players[seat].ready=false;
+     connections.delete(seat);broadcast();
+    }
+   });
+  });
+  render();
+ }catch(e){
+  msg("Не удалось открыть комнату. Попробуйте ещё раз.");
+  $("createBtn").disabled=false;host=false;
+ }
+};
+$("joinBtn").onclick=async()=>{
+ name=$("playerName").value.trim();roomCode=$("roomCodeInput").value.trim().toUpperCase();
+ if(!name||roomCode.length!==6){msg("Введите имя и шестизначный код.");return;}
+ $("joinBtn").disabled=true;
+ try{
+  await makePeer();
+  hostConn=peer.connect("rpk-"+roomCode.toLowerCase(),{reliable:true});
+  hostConn.on("open",()=>hostConn.send({type:"hello",name}));
+  hostConn.on("data",data=>{
+   if(data.type==="welcome"){mySeat=data.seat;roomState=data.view;render();}
+   else if(data.type==="view"){roomState=data.view;render();}
+   else if(data.type==="error"){msg(data.message);}
+  });
+  hostConn.on("error",()=>msg("Не удалось подключиться к комнате."));
+  hostConn.on("close",()=>msg("Связь с ведущим потеряна."));
+ }catch(e){msg("Не удалось подключиться. Проверьте код и попробуйте снова.");}
+ $("joinBtn").disabled=false;
+};
 $("readyBtn").onclick=()=>sendHost({type:"ready",value:!roomState.players[mySeat].ready});
 $("startBtn").onclick=()=>sendHost({type:"start"});
 $("modeSelect").onchange=()=>sendHost({type:"mode",value:$("modeSelect").value,joker:$("jokerSelect").value});
