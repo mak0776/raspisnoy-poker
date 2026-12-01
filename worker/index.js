@@ -36,6 +36,7 @@ export class GameRoom extends DurableObject {
     if (!name) return new Response("Player name required", { status: 400 });
 
     let meta = await this.ctx.storage.get("meta");
+    let assignedSeat = 0;
     if (role === "host") {
       if (meta && this.ctx.getWebSockets("host").length) {
         return new Response("Room already has a host", { status: 409 });
@@ -54,13 +55,14 @@ export class GameRoom extends DurableObject {
       }
       const seat = meta.players.findIndex((p, i) => i > 0 && !p.online && !p.name);
       if (seat < 0) return new Response("Room is full", { status: 409 });
+      assignedSeat = seat;
       meta.players[seat] = { seat, name, online: true };
       await this.ctx.storage.put("meta", meta);
     }
 
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
-    const seat = role === "host" ? 0 : meta.players.findIndex(p => p.name === name && p.online && p.seat > 0);
+    const seat = assignedSeat;
     this.ctx.acceptWebSocket(server, [role === "host" ? "host" : "player"]);
     server.serializeAttachment({ role, seat, name });
     reply(server, { type: "connected", role, seat, code: url.pathname.split("/").pop() });
