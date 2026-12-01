@@ -140,6 +140,37 @@ body{background:radial-gradient(ellipse at 50% 20%,#183f2c 0,#091b13 58%,#030b08
  .felt-table .trump-display{top:30%}
  .felt-table .tablecards{min-height:102px}
 }
+
+/* Final table layout: hands follow the wooden rim, trick stays in the clear centre. */
+.felt-table{min-height:520px;grid-template-columns:minmax(185px,1fr) minmax(320px,1.8fr) minmax(185px,1fr);grid-template-rows:112px minmax(230px,1fr) 112px 26px;padding:38px 34px 20px}
+.felt-table .seat:nth-child(1) .seat-hand{right:calc(100% - 8px);left:auto;top:50%;transform:translateY(-50%) rotate(-90deg);transform-origin:right center}
+.felt-table .seat:nth-child(2) .seat-hand{top:calc(100% - 8px);bottom:auto;left:50%;transform:translateX(-50%)}
+.felt-table .seat:nth-child(3) .seat-hand{left:calc(100% - 8px);right:auto;top:50%;transform:translateY(-50%) rotate(90deg);transform-origin:left center}
+.felt-table .seat:nth-child(4) .seat-hand{bottom:calc(100% - 8px);top:auto;left:50%;transform:translateX(-50%)}
+.felt-table .trump-display{left:23%;top:48%;transform:translate(-50%,-50%);z-index:5}
+.felt-table .trump-card{width:62px;height:90px}
+.felt-table .tablecards{grid-area:center;align-self:center;justify-self:center;width:min(100%,560px);min-height:150px;margin:0;padding:14px 18px;position:relative;z-index:7;background:#052d1f99;border:1px solid #d5b66d88;border-radius:22px;box-shadow:0 0 0 5px #0a3b2a66,inset 0 0 35px #00170caa}
+@media(max-width:760px){
+ .felt-table{min-height:420px;grid-template-columns:minmax(88px,1fr) minmax(112px,1.15fr) minmax(88px,1fr);grid-template-rows:88px minmax(185px,1fr) 88px 24px;padding:34px 12px 14px}
+ .felt-table .seat:nth-child(1) .seat-hand{right:calc(100% - 3px);transform:translateY(-50%) rotate(-90deg) scale(.72)!important;transform-origin:right center}
+ .felt-table .seat:nth-child(2) .seat-hand{top:calc(100% - 4px);bottom:auto;transform:translateX(-50%) scale(.78)!important}
+ .felt-table .seat:nth-child(3) .seat-hand{left:calc(100% - 3px);right:auto;transform:translateY(-50%) rotate(90deg) scale(.72)!important;transform-origin:left center}
+ .felt-table .seat:nth-child(4) .seat-hand{bottom:calc(100% - 4px);top:auto;transform:translateX(-50%) scale(.78)!important}
+ .felt-table .trump-display{left:21%;top:47%;transform:translate(-50%,-50%)}
+ .felt-table .trump-card{width:43px;height:62px}
+ .felt-table .tablecards{width:100%;min-height:125px;margin:0;padding:6px 4px;transform:none}
+}
+@media(max-width:430px){
+ .felt-table{min-height:390px;grid-template-columns:minmax(76px,1fr) minmax(92px,1fr) minmax(76px,1fr);grid-template-rows:80px minmax(170px,1fr) 80px 22px}
+ .felt-table .seat:nth-child(1) .seat-hand{right:calc(100% - 1px);transform:translateY(-50%) rotate(-90deg) scale(.64)!important}
+ .felt-table .seat:nth-child(2) .seat-hand{top:calc(100% - 3px);transform:translateX(-50%) scale(.68)!important}
+ .felt-table .seat:nth-child(3) .seat-hand{left:calc(100% - 1px);transform:translateY(-50%) rotate(90deg) scale(.64)!important}
+ .felt-table .seat:nth-child(4) .seat-hand{bottom:calc(100% - 3px);transform:translateX(-50%) scale(.68)!important}
+ .felt-table .trump-display{left:19%;top:47%}
+ .felt-table .trump-card{width:38px;height:54px}
+ .felt-table .tablecards{min-height:112px}
+}
+
 </style></head><body><main class="wrap"><header class="brand"><h1>♠ РАСПИСНОЙ ПОКЕР ♣</h1><p>Четыре игрока · одна комната · общая игра</p></header>
 <section id="home" class="panel"><h2 class="section-title">Начать игру</h2><label class="muted">Ваше имя</label><div class="row"><input id="playerName" class="grow" maxlength="18" placeholder="Введите имя"><button id="createBtn">Создать комнату</button></div><div style="height:14px"></div><label class="muted">Код комнаты</label><div class="row"><input id="roomCodeInput" class="grow" maxlength="6" placeholder="6 символов" autocapitalize="characters"><button id="joinBtn" class="secondary">Войти</button></div><div id="homeMsg" class="status hidden"></div></section>
 <section id="room" class="hidden"><div class="panel"><div class="topline"><div><div class="muted">Комната</div><div style="font-size:28px;color:var(--gold);font-weight:850;letter-spacing:.12em" id="roomCode"></div></div><div class="actions"><button id="copyBtn" class="secondary">Скопировать код</button><button id="leaveBtn" class="danger">Выйти</button></div></div><p class="muted" id="roomHint">Отправьте код трём друзьям.</p><div class="seats" id="seats"></div></div>
