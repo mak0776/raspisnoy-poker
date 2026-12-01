@@ -577,7 +577,7 @@ button:focus-visible,.seat-card:focus-visible{outline:3px solid #ffe6a1;outline-
 const MODES=["9-ки","Бескозырка","Тёмная","Процент (4 карты)","Обязон","1000","Золото","Серебро","Процент (6 карт)"];
 const SUITS=["S","H","D","C"], SYMBOL={S:"♠",H:"♥",D:"♦",C:"♣"}, RANKS=["6","7","8","9","10","J","Q","K","A"];
 const REALTIME_URL="wss://raspisnoy-poker-realtime.makoev0776.workers.dev";
-let socket=null,host=false,mySeat=-1,roomCode="",name="",roomState=null,pendingJoker=null,chatMessages=[],chatUnread=0,chatOpened=false,botTimer=null,botBusy=false;
+let socket=null,host=false,mySeat=-1,roomCode="",name="",roomState=null,pendingJoker=null,chatMessages=[],chatUnread=0,chatOpened=false,botTimer=null,botBusy=false,botScheduledKey="";
 const $=id=>document.getElementById(id);
 MODES.forEach((m,i)=>{const o=document.createElement("option");o.value=i;o.textContent=m;$("modeSelect").append(o)});
 function msg(t){$("homeMsg").textContent=t;$("homeMsg").classList.remove("hidden")}
@@ -653,36 +653,41 @@ if(a.type==="next"&&s.phase==="round_end"&&seat===0){broadcast()}
 
 // Host-side bot controller. Bots use their own hand and legal move validation.
 function scheduleBotTurn(){
- if(!host||!roomState||roomState.phase==="lobby"||roomState.phase==="finished"||roomState.phase==="round_end"||roomState.phase==="section_intro"||roomState.phase==="control_select"||botBusy)return;
- const s=roomState,seat=s.turn;
+ if(!host||!roomState)return;
+ const s=roomState;
+ if(["lobby","finished","round_end","section_intro","control_select"].includes(s.phase))return;
+ const seat=s.turn;
  if(!s.players?.[seat]?.bot)return;
- clearTimeout(botTimer);
- const phase=s.phase;
+ const key=[s.round,s.phase,seat,(s.bids||[]).join(","),(s.trick||[]).length,(s.hands?.[seat]||[]).length].join(":");
+ if(botScheduledKey===key&&botTimer)return;
+ clearTimeout(botTimer);botScheduledKey=key;
  botTimer=setTimeout(()=>{
-  if(!host||!roomState||roomState.turn!==seat||roomState.phase!==phase||!roomState.players[seat]?.bot)return;
-  botBusy=true;
-  try{runBotTurn(seat)}catch(err){console.error("Bot turn error",err)}
-  setTimeout(()=>{
-   try{
-    const now=roomState;
-    if(now&&now.turn===seat&&now.players?.[seat]?.bot&&now.phase===phase){
-     if(now.phase==="bidding"&&now.bids?.[seat]===null){
-      const made=now.bids.filter(x=>x!==null).length,sum=now.bids.reduce((a,x)=>a+(x===null?0:x),0);
-      const forbidden=made===3?now.cards-sum:-1,must=(now.passStreak?.[seat]||0)>=3;
-      const safe=Array.from({length:now.cards+1},(_,n)=>n).find(n=>n!==forbidden&&(!must||n>0));
-      if(safe!==undefined)handleAction(seat,{type:"bid",value:safe,blind:now.mode===2||!now.openedHands?.[seat]});
-     }else if(now.phase==="playing"){
-      const move=botChooseCard(seat);if(move)handleAction(seat,{type:"play",...move});
-     }else if(now.phase==="dark_choice"){
-      const hand=now.hands[seat]||[],counts=Object.fromEntries(SUITS.map(x=>[x,hand.filter(c=>suit(c)===x).length]));
-      const choice=[...SUITS].sort((a,b)=>counts[b]-counts[a])[0];
-      handleAction(seat,{type:"dark_trump",suit:counts[choice]>=2?choice:null});
-     }
-    }
-   }catch(err){console.error("Bot recovery error",err)}
-   botBusy=false;scheduleBotTurn();
-  },400);
- },700);
+  botTimer=null;const now=roomState;
+  if(!host||!now||now.turn!==seat||now.phase!==s.phase||!now.players?.[seat]?.bot)return;
+  const phase=now.phase,turn=now.turn,bid=now.bids?.[seat],trick=(now.trick||[]).length,hand=(now.hands?.[seat]||[]).length;
+  try{
+   if(phase==="dark_choice"){
+    const cards=now.hands?.[seat]||[],counts=Object.fromEntries(SUITS.map(x=>[x,cards.filter(c=>suit(c)===x).length]));
+    const choice=[...SUITS].sort((a,b)=>counts[b]-counts[a])[0];
+    handleAction(seat,{type:"dark_trump",suit:counts[choice]>=2?choice:null});
+   }else if(phase==="bidding"){
+    let action=botChooseBid(seat);
+    const made=now.bids.filter(x=>x!==null).length,sum=now.bids.reduce((a,x)=>a+(x===null?0:x),0);
+    const forbidden=made===3?now.cards-sum:-1,must=(now.passStreak?.[seat]||0)>=3;
+    const valid=n=>Number.isInteger(n)&&n>=0&&n<=now.cards&&n!==forbidden&&(!must||n>0);
+    if(!valid(action?.value)){const safe=Array.from({length:now.cards+1},(_,n)=>n).find(valid);if(safe!==undefined)action={type:"bid",value:safe,blind:now.mode===2||!now.openedHands?.[seat]};}
+    if(action&&valid(action.value))handleAction(seat,action);
+   }else if(phase==="playing"){const move=botChooseCard(seat);if(move)handleAction(seat,{type:"play",...move});}
+  }catch(err){console.error("Bot action failed",err)}
+  const after=roomState;
+  const accepted=!after||after.phase!==phase||after.turn!==turn||
+   (phase==="bidding"&&after.bids?.[seat]!==bid)||
+   (phase==="playing"&&((after.trick||[]).length!==trick||(after.hands?.[seat]||[]).length!==hand));
+  if(!accepted&&after?.turn===seat&&after.phase===phase&&after.players?.[seat]?.bot){
+   botScheduledKey=key+":retry";
+   botTimer=setTimeout(()=>{botTimer=null;botScheduledKey="";scheduleBotTurn()},650);
+  }else{botScheduledKey="";scheduleBotTurn();}
+ },500);
 }
 function botStrength(card,trump){if(card==="JR"||card==="JB")return 14;const r=rank(card),su=suit(card);return 1+r+(su===trump?4:0)}
 function botEstimate(hand,trump,blind){
