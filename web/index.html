@@ -774,6 +774,9 @@ function scheduleBotTurn(){
   }
  },650);
 }
+// Keep the host-side bot controller alive even when a remote player's action
+// arrives between renders/broadcasts. The scheduler deduplicates active turns.
+setInterval(()=>{if(host&&roomState)scheduleBotTurn()},350);
 function botStrength(card,trump){if(card==="JR"||card==="JB")return 14;const r=rank(card),su=suit(card);return 1+r+(su===trump?4:0)}
 function botEstimate(hand,trump,blind){
  let estimate=0;
