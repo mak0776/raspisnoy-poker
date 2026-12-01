@@ -859,6 +859,25 @@ function handleServerMessage(data){
  if(data.type==="view"&&!host){roomState=data.view;render();return;}
  if(data.type==="error"){msg(data.message||"Ошибка сервера.");}
 }
+async function checkRealtime(role){
+ let health;
+ try{
+  const response=await fetch(REALTIME_URL+"/health",{cache:"no-store"});
+  if(!response.ok)throw new Error("сервер ответил HTTP "+response.status);
+  health=await response.json();
+ }catch(e){throw new Error("Сервер игровых комнат недоступен: "+(e?.message||"ошибка сети"));}
+ if(!health?.ok)throw new Error("Сервер игровых комнат не подтвердил готовность.");
+ if(role==="join"){
+  let response,data;
+  try{
+   response=await fetch(REALTIME_URL+"/check/"+roomCode,{cache:"no-store"});
+   if(!response.ok)throw new Error("HTTP "+response.status);
+   data=await response.json();
+  }catch(e){throw new Error("Не удалось проверить комнату: "+(e?.message||"ошибка сети"));}
+  if(!data.ok)throw new Error(data.reason||"Комната недоступна.");
+  if(!data.freeSeats)throw new Error("В комнате нет свободных мест.");
+ }
+}
 function openRealtime(role){
  return new Promise((resolve,reject)=>{
   if(REALTIME_URL.includes("YOUR-CLOUDFLARE-SUBDOMAIN")){reject(new Error("Сервер подготовлен, но адрес Cloudflare ещё не настроен."));return;}
@@ -899,7 +918,8 @@ $("createBtn").onclick=async()=>{
  roomState=freshState();roomState.players[0]={seat:0,name,ready:false,online:true};
  $("createBtn").disabled=true;$("createBtn").textContent="Подключаемся…";msg("Создаём комнату на сервере…");
  try{
-  await openRealtime("host");
+  await checkRealtime("host");
+   await openRealtime("host");
   $("homeMsg").classList.add("hidden");broadcast();
  }catch(e){
   try{socket?.close()}catch{}
@@ -913,7 +933,8 @@ $("joinBtn").onclick=async()=>{
  if(!name||roomCode.length!==6){msg("Введите имя и шестизначный код.");return;}
  host=false;$("joinBtn").disabled=true;$("joinBtn").textContent="Подключаемся…";msg("Подключаемся к серверу комнаты…");
  try{
-  await openRealtime("join");
+  await checkRealtime("join");
+   await openRealtime("join");
   $("homeMsg").classList.add("hidden");
  }catch(e){msg("Не удалось подключиться: "+(e?.message||"ошибка соединения"));try{socket?.close()}catch{}}
  $("joinBtn").disabled=false;$("joinBtn").textContent="Войти";
