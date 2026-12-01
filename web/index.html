@@ -54,7 +54,7 @@ $("scoreArea").classList.toggle("hidden",s.phase!=="round_end"||me!==0);$("nextR
 }
 $("scoreboard").innerHTML=roomState.results.length?roomState.results.map(r=>'<div>Раунд '+r.round+' · '+esc(r.mode)+': '+r.scores.map((v,i)=>esc(r.names[i])+': '+v).join(" | ")+'</div>').join(""):"Пока нет записанных результатов";
 }
-async function makePeer(id){return new Promise((resolve,reject)=>{if(typeof window.Peer!=="function"){reject(new Error("PeerJS не загрузился: проверьте доступ к CDN."));return;}let settled=false;const timer=setTimeout(()=>{if(!settled){settled=true;try{peer?.destroy()}catch{}reject(new Error("Сервер связи не ответил за 15 секунд. Возможно, сеть блокирует PeerJS."));}},15000);try{peer=new Peer(id,{debug:1});peer.on("open",value=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value)});peer.on("error",error=>{if(settled)return;settled=true;clearTimeout(timer);reject(error)});}catch(error){clearTimeout(timer);reject(error)}})}
+async function makePeer(id){return new Promise((resolve,reject)=>{if(typeof window.Peer!=="function"){reject(new Error("PeerJS не загрузился: проверьте доступ к CDN."));return;}let settled=false;const timer=setTimeout(()=>{if(!settled){settled=true;try{peer?.destroy()}catch{}reject(new Error("Сервер сигнализации не ответил за 15 секунд."));}},15000);try{peer=new Peer(id,{debug:2});peer.on("open",value=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value)});peer.on("error",error=>{const detail=error?.type?error.type+(error.message?": "+error.message:""):(error?.message||String(error));if(!settled){settled=true;clearTimeout(timer);reject(new Error(detail));}else{console.error("PeerJS error",error);msg("Ошибка связи: "+detail);}});}catch(error){clearTimeout(timer);reject(error)}})}
 function showRoom(){ $("home").classList.add("hidden");$("room").classList.remove("hidden")}
 $("createBtn").onclick=async()=>{
  name=$("playerName").value.trim();
@@ -97,14 +97,15 @@ $("joinBtn").onclick=async()=>{
  try{
   await makePeer();
   hostConn=peer.connect("rpk-"+roomCode.toLowerCase(),{reliable:true});
-  hostConn.on("open",()=>hostConn.send({type:"hello",name}));
+  let connected=false;const joinTimer=setTimeout(()=>{if(!connected){msg("Не удалось найти комнату с таким кодом. Проверьте код и убедитесь, что ведущий не закрыл страницу.");try{hostConn.close();peer.destroy()}catch{}}},20000);
+  hostConn.on("open",()=>{connected=true;clearTimeout(joinTimer);msg("Соединение установлено. Входим в комнату…");hostConn.send({type:"hello",name});});
   hostConn.on("data",data=>{
    if(data.type==="welcome"){mySeat=data.seat;roomState=data.view;render();}
    else if(data.type==="view"){roomState=data.view;render();}
    else if(data.type==="error"){msg(data.message);}
   });
-  hostConn.on("error",()=>msg("Не удалось подключиться к комнате."));
-  hostConn.on("close",()=>msg("Связь с ведущим потеряна."));
+  hostConn.on("error",e=>{clearTimeout(joinTimer);msg("Ошибка подключения: "+(e?.type||e?.message||"неизвестная ошибка"));});
+  hostConn.on("close",()=>{clearTimeout(joinTimer);if(!connected)msg("Соединение с комнатой не установлено. Проверьте код и попробуйте ещё раз.");else msg("Связь с ведущим потеряна.");});
  }catch(e){msg("Не удалось подключиться: "+(e?.message||"ошибка соединения"));}
  $("joinBtn").disabled=false;$("joinBtn").textContent="Войти";
 };
