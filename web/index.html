@@ -114,7 +114,9 @@ $("scoreboard").innerHTML=roomState.results.length?roomState.results.map(r=>'<di
 }
 function handleServerMessage(data){
  if(!data)return;
- if(data.type==="chat_history"){chatMessages=Array.isArray(data.messages)?data.messages:[];renderChat();return;}\n if(data.type==="chat_message"){chatMessages.push(data.message);if(chatMessages.length>100)chatMessages.shift();if(!chatOpened)chatUnread++;renderChat();return;}\n if(data.type==="connected"){
+ if(data.type==="chat_history"){chatMessages=Array.isArray(data.messages)?data.messages:[];renderChat();return;}
+ if(data.type==="chat_message"){chatMessages.push(data.message);if(chatMessages.length>100)chatMessages.shift();if(!chatOpened)chatUnread++;renderChat();return;}
+ if(data.type==="connected"){
   if(data.role==="join"){mySeat=data.seat;}
   return;
  }
