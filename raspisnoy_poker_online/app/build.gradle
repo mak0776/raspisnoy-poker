@@ -28,4 +28,3 @@ dependencies {
     implementation 'com.google.firebase:firebase-auth-ktx:22.4.0'
     implementation 'org.jetbrains.kotlinx:kotlinx-serialization-json:1.6.0'
 }
-apply plugin: 'com.google.gms.google-services'
