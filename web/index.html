@@ -508,11 +508,66 @@ button:focus-visible,.seat-card:focus-visible{outline:3px solid #ffe6a1;outline-
  .playcard .face-art{inset:16px 3px!important}
  .playcard .face-art b{font-size:25px!important}
 }
+
+/* Final table cleanup and visible joker controls */
+.felt-table .seats,
+.felt-table .seat,
+.felt-table .seat.me,
+.felt-table .seat.active-turn,
+.felt-table .tablecards,
+.felt-table .section-title,
+.felt-table .won-piles{
+  background:transparent!important;
+  background-image:none!important;
+  border:0!important;
+  outline:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+}
+.felt-table .seat{padding:6px 2px!important}
+.felt-table .seat.active-turn{filter:brightness(1.15)}
+.felt-table .tablecards{
+  min-height:0!important;
+  height:auto!important;
+  padding:0!important;
+  margin:0!important;
+  transform:none!important;
+  overflow:visible!important;
+  pointer-events:none!important;
+}
+.felt-table .won-pile:before,
+.felt-table .won-pile:after{display:none!important}
+#jokerChoice{
+  display:block;
+  position:relative;
+  z-index:9999;
+  width:min(720px,100%);
+  min-height:0;
+  margin:14px auto!important;
+  padding:16px!important;
+  background:linear-gradient(145deg,#302619,#17281c)!important;
+  border:1px solid #c49b52!important;
+  border-radius:14px!important;
+  box-shadow:0 8px 24px #0009!important;
+  pointer-events:auto!important;
+}
+#jokerChoice.hidden{display:none!important}
+#jokerChoice .actions{justify-content:center}
+#jokerChoice button{position:relative;z-index:10000;pointer-events:auto!important;min-height:42px}
+#gameSeats .seat-card.playable{
+  pointer-events:auto!important;
+  cursor:pointer!important;
+  touch-action:manipulation;
+  position:relative;
+  z-index:100!important;
+}
+#gameSeats .seat-hand{pointer-events:none!important}
+#gameSeats .seat-hand .seat-card.playable{pointer-events:auto!important}
 </style></head><body><main class="wrap"><header class="brand"><h1>♠ РАСПИСНОЙ ПОКЕР ♣</h1><p>Четыре игрока · одна комната · общая игра</p></header>
 <section id="home" class="panel"><h2 class="section-title">Начать игру</h2><label class="muted">Ваше имя</label><div class="row"><input id="playerName" class="grow" maxlength="18" placeholder="Введите имя"><button id="createBtn">Создать комнату</button></div><div style="height:14px"></div><label class="muted">Код комнаты</label><div class="row"><input id="roomCodeInput" class="grow" maxlength="6" placeholder="6 символов" autocapitalize="characters"><button id="joinBtn" class="secondary">Войти</button></div><div id="homeMsg" class="status hidden"></div></section>
 <section id="room" class="hidden"><div class="panel"><div class="topline"><div><div class="muted">Комната</div><div style="font-size:28px;color:var(--gold);font-weight:850;letter-spacing:.12em" id="roomCode"></div></div><div class="actions"><button id="copyBtn" class="secondary">Скопировать код</button><button id="leaveBtn" class="danger">Выйти</button></div></div><p class="muted" id="roomHint">Отправьте код трём друзьям.</p><div class="seats" id="seats"></div></div>
 <div class="panel" id="lobby"><div class="topline"><h2 class="section-title">Настройки партии</h2><span class="pill" id="connectionState">Соединение</span></div><div class="row"><div class="grow"><label class="muted">Режим следующего раунда</label><select id="modeSelect" style="width:100%"></select></div><div class="grow"><label class="muted">Какой джокер старше</label><select id="jokerSelect" style="width:100%"><option value="JR">Красный джокер</option><option value="JB">Чёрный джокер</option></select></div></div><div class="actions" style="margin-top:12px"><button id="readyBtn" class="secondary">Готов</button><button id="startBtn">Начать раздачу</button></div></div>
-<div class="panel hidden" id="game"><div class="topline"><div><div class="section-title" id="roundTitle">Раунд</div><div class="muted" id="trumpInfo"></div></div><span class="pill" id="phaseInfo"></span></div><div class="game-tools"><button class="tool-button" id="ledgerOpen">📋 <span>Счёт</span></button><button class="tool-button" id="chatOpen">💬 <span>Чат</span><i id="chatUnread" class="unread-dot hidden"></i></button></div><div class="felt-table"><div class="trump-display" id="trumpDisplay"></div><div class="seats" id="gameSeats"></div><h3 class="section-title" style="text-align:center;margin-top:14px">Текущая взятка</h3><div class="tablecards" id="trickArea">Пока никто не ходил</div></div><div id="darkChoiceArea" class="hidden"><h3 class="section-title">Выбор козыря в Тёмной</h3><div id="darkPeekCards" class="cards"></div><div class="actions" id="darkSuitButtons"></div></div><div id="bidArea" class="hidden"><h3 class="section-title">Ваш заказ</h3><div id="bidChoiceInfo" class="status"></div><button type="button" class="secondary" id="openHandBtn">Открыть карты</button><div class="muted">Заказ в тёмную оценивается ×2. Отметка появится в листе результатов.</div><div class="actions" id="bidButtons"></div></div><div id="handArea"><h3 class="section-title">Ваши карты</h3><div class="cards" id="hand"></div><div id="jokerChoice" class="status hidden"></div></div><div id="scoreArea" class="hidden"><h3 class="section-title">Итоги раунда</h3><div class="scoregrid" id="scoreInputs"></div><button id="saveScores" style="margin-top:10px">Сохранить результат</button></div><div id="controlSelectArea" class="panel hidden"><h3 class="section-title">🎯 Контрольная игра</h3><div id="controlSelectInfo" class="status"></div><div class="row"><label class="grow">Выбрать сыгранную игру<select id="controlModeSelect"></select></label><label class="grow">Кто будет раздавать<select id="controlDealerSelect"></select></label></div><button id="controlStart" style="margin-top:12px">Начать контрольную игру</button></div><div id="finishedArea" class="panel hidden"><h3 class="section-title">🏆 Игра завершена</h3><div id="finalRanking"></div></div><div class="actions"><button id="nextRound" class="hidden">Следующий раунд</button></div></div>
+<div class="panel hidden" id="game"><div class="topline"><div><div class="section-title" id="roundTitle">Раунд</div><div class="muted" id="trumpInfo"></div></div><span class="pill" id="phaseInfo"></span></div><div class="game-tools"><button class="tool-button" id="ledgerOpen">📋 <span>Счёт</span></button><button class="tool-button" id="chatOpen">💬 <span>Чат</span><i id="chatUnread" class="unread-dot hidden"></i></button></div><div class="felt-table"><div class="trump-display" id="trumpDisplay"></div><div class="seats" id="gameSeats"></div><h3 class="section-title" style="text-align:center;margin-top:14px">Текущая взятка</h3><div class="tablecards" id="trickArea">Пока никто не ходил</div></div><div id="darkChoiceArea" class="hidden"><h3 class="section-title">Выбор козыря в Тёмной</h3><div id="darkPeekCards" class="cards"></div><div class="actions" id="darkSuitButtons"></div></div><div id="bidArea" class="hidden"><h3 class="section-title">Ваш заказ</h3><div id="bidChoiceInfo" class="status"></div><button type="button" class="secondary" id="openHandBtn">Открыть карты</button><div class="muted">Заказ в тёмную оценивается ×2. Отметка появится в листе результатов.</div><div class="actions" id="bidButtons"></div></div><div id="handArea"><h3 class="section-title">Ваши карты</h3><div class="cards" id="hand"></div></div><div id="jokerChoice" class="status hidden"></div><div id="scoreArea" class="hidden"><h3 class="section-title">Итоги раунда</h3><div class="scoregrid" id="scoreInputs"></div><button id="saveScores" style="margin-top:10px">Сохранить результат</button></div><div id="controlSelectArea" class="panel hidden"><h3 class="section-title">🎯 Контрольная игра</h3><div id="controlSelectInfo" class="status"></div><div class="row"><label class="grow">Выбрать сыгранную игру<select id="controlModeSelect"></select></label><label class="grow">Кто будет раздавать<select id="controlDealerSelect"></select></label></div><button id="controlStart" style="margin-top:12px">Начать контрольную игру</button></div><div id="finishedArea" class="panel hidden"><h3 class="section-title">🏆 Игра завершена</h3><div id="finalRanking"></div></div><div class="actions"><button id="nextRound" class="hidden">Следующий раунд</button></div></div>
 <div class="panel"><h3 class="section-title">История и очки</h3><div id="scoreboard" class="muted">Партия ещё не началась.</div><div class="log" id="log"></div></div>
 <div id="ledgerModal" class="modal hidden"><div class="modal-card ledger-card"><div class="modal-head"><div><h2>📋 Лист результатов</h2><p>Заказы и очки по каждому раунду · в кружке — заказ вслепую</p></div><button class="modal-close" id="ledgerClose">✕</button></div><div id="ledgerContent" class="ledger-content"></div></div></div>
 <div id="chatModal" class="modal hidden"><div class="modal-card chat-card"><div class="modal-head"><div><h2>💬 Чат игроков</h2><p>Общение всей компании</p></div><button class="modal-close" id="chatClose">✕</button></div><div id="chatMessages" class="chat-messages"></div><div class="sticker-row" id="stickerRow"><button type="button" data-sticker="😂">😂</button><button type="button" data-sticker="🤣">🤣</button><button type="button" data-sticker="🤡">🤡</button><button type="button" data-sticker="🙈">🙈</button><button type="button" data-sticker="🐒">🐒</button><button type="button" data-sticker="🃏">🃏</button><button type="button" data-sticker="🥳">🥳</button><button type="button" data-sticker="💩">💩</button></div><div class="chat-compose"><input id="chatInput" maxlength="220" placeholder="Написать сообщение…"><button id="chatSend">Отправить</button></div></div></div></section><div class="foot">Онлайн-комнаты работают через сервер WebSocket.</div></main>
@@ -653,6 +708,6 @@ $("chatSend").onclick=submitChat;$("chatInput").addEventListener("keydown",e=>{i
 $("stickerRow").addEventListener("click",e=>{const b=e.target.closest("[data-sticker]");if(b)sendChat("",b.dataset.sticker)});
 $("copyBtn").onclick=()=>navigator.clipboard?.writeText(roomCode).then(()=>say("Код комнаты скопирован."));
 $("leaveBtn").onclick=()=>{try{socket?.close()}catch{}location.reload()};
-$("gameSeats").addEventListener("click",e=>{const btn=e.target.closest("button.seat-card.playable");if(!btn||!$("gameSeats").contains(btn))return;const card=btn.dataset.card;if(!card)return;if(card==="JR"||card==="JB")chooseJoker(card);else playCard(card)});
+document.addEventListener("click",e=>{const btn=e.target.closest?.("#gameSeats button.seat-card.playable");if(!btn)return;const card=btn.dataset.card;if(!card)return;e.preventDefault();e.stopPropagation();if(card==="JR"||card==="JB")chooseJoker(card);else playCard(card)},true);
  window.sendHost=sendHost;
 </script></body></html>
