@@ -26,10 +26,14 @@ jobs:
         uses: actions/configure-pages@v5
         with:
           enablement: true
+      - name: Prepare site root
+        run: |
+          mkdir -p public
+          cp web/index.html public/index.html
       - name: Upload site
         uses: actions/upload-pages-artifact@v3
         with:
-          path: ./web
+          path: ./public
       - name: Deploy
         id: deployment
         uses: actions/deploy-pages@v4
