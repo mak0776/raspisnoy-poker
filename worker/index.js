@@ -42,10 +42,9 @@ export class GameRoom extends DurableObject {
         return new Response("Room already has a host", { status: 409 });
       }
       meta = {
-        players: [
-          { seat: 0, name, online: true },
-          ...(meta?.players || []).slice(1).map(p => ({ ...p, online: false }))
-        ],
+        players: Array.from({ length: 4 }, (_, seat) => ({
+          seat, name: seat === 0 ? name : "", online: seat === 0
+        })),
         createdAt: meta?.createdAt || Date.now()
       };
       await this.ctx.storage.put("meta", meta);
