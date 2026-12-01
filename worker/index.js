@@ -28,6 +28,18 @@ export default {
 };
 
 export class GameRoom extends DurableObject {
+  async withAdmissionLock(fn) {
+    const previous = this.admissionQueue || Promise.resolve();
+    let release;
+    this.admissionQueue = new Promise((resolve) => { release = resolve; });
+    await previous;
+    try {
+      return await fn();
+    } finally {
+      release();
+    }
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
     const role = url.searchParams.get("role");
@@ -35,47 +47,54 @@ export class GameRoom extends DurableObject {
     if (role !== "host" && role !== "join") return new Response("Invalid role", { status: 400 });
     if (!name) return new Response("Player name required", { status: 400 });
 
-    let meta = await this.ctx.storage.get("meta");
-    let assignedSeat = 0;
-    if (role === "host") {
-      if (meta && this.ctx.getWebSockets("host").length) {
-        return new Response("Room already has a host", { status: 409 });
+    let connection;
+    try {
+      connection = await this.withAdmissionLock(async () => {
+      let meta = await this.ctx.storage.get("meta");
+      let assignedSeat = 0;
+      if (role === "host") {
+        if (meta && this.ctx.getWebSockets("host").some((ws) => ws.readyState === WebSocket.OPEN)) {
+          throw new Error("В этой комнате уже есть ведущий.");
+        }
+        meta = {
+          players: Array.from({ length: 4 }, (_, seat) => ({
+            seat, name: seat === 0 ? name : "", online: seat === 0
+          })),
+          createdAt: meta?.createdAt || Date.now()
+        };
+        await this.ctx.storage.put("meta", meta);
+      } else {
+        const hosts = this.ctx.getWebSockets("host").filter((ws) => ws.readyState === WebSocket.OPEN);
+        if (!meta || !hosts.length) {
+          throw new Error("Комната не найдена или ведущий не в сети.");
+        }
+        // Reserve seats under a per-room admission lock so simultaneous joins
+        // cannot both receive the same seat.
+        const occupied = new Set(
+          this.ctx.getWebSockets("player")
+            .filter((ws) => ws.readyState === WebSocket.OPEN)
+            .map((ws) => ws.deserializeAttachment()?.seat)
+            .filter((seat) => Number.isInteger(seat) && seat >= 1 && seat <= 3)
+        );
+        for (let candidate = 1; candidate <= 3; candidate++) {
+          if (meta.players?.[candidate]?.bot) occupied.add(candidate);
+        }
+        const seat = [1, 2, 3].find((candidate) => !occupied.has(candidate));
+        if (seat === undefined) throw new Error("В комнате нет свободных мест.");
+        assignedSeat = seat;
+        meta.players[seat] = { seat, name, online: true };
+        await this.ctx.storage.put("meta", meta);
       }
-      meta = {
-        players: Array.from({ length: 4 }, (_, seat) => ({
-          seat, name: seat === 0 ? name : "", online: seat === 0
-        })),
-        createdAt: meta?.createdAt || Date.now()
-      };
-      await this.ctx.storage.put("meta", meta);
-    } else {
-      if (!meta || !this.ctx.getWebSockets("host").length) {
-        return new Response("Room not found or host is offline", { status: 404 });
-      }
-      // Allocate seats from live WebSocket connections, not only stored metadata.
-      // A dropped connection may leave an old "online" flag in storage.
-      const occupied = new Set(
-        this.ctx.getWebSockets("player")
-          .map((ws) => ws.deserializeAttachment()?.seat)
-          .filter((seat) => Number.isInteger(seat) && seat >= 1 && seat <= 3)
-      );
-      for (let candidate = 1; candidate <= 3; candidate++) {
-        if (meta.players?.[candidate]?.bot) occupied.add(candidate);
-      }
-      const seat = [1, 2, 3].find((candidate) => !occupied.has(candidate));
-      if (seat === undefined) return new Response("Room is full", { status: 409 });
-      assignedSeat = seat;
-      meta.players[seat] = { seat, name, online: true };
-      await this.ctx.storage.put("meta", meta);
-    }
 
-    const pair = new WebSocketPair();
-    const [client, server] = Object.values(pair);
-    const seat = assignedSeat;
-    this.ctx.acceptWebSocket(server, [role === "host" ? "host" : "player"]);
-    server.serializeAttachment({ role, seat, name });
-    // Confirm the room connection immediately; do not make room creation depend on a client hello round-trip.
-    reply(server, { type: "connected", role, seat });
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      const seat = assignedSeat;
+      this.ctx.acceptWebSocket(server, [role === "host" ? "host" : "player"]);
+      server.serializeAttachment({ role, seat, name });
+      reply(server, { type: "connected", role, seat });
+      return { client, server, seat };
+    });
+    const { client, server } = connection;
 
     const chat = await this.ctx.storage.get("chat") || [];
     reply(server, { type: "chat_history", messages: chat });
