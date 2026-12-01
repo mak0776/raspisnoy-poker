@@ -74,6 +74,8 @@ export class GameRoom extends DurableObject {
     const seat = assignedSeat;
     this.ctx.acceptWebSocket(server, [role === "host" ? "host" : "player"]);
     server.serializeAttachment({ role, seat, name });
+    // Confirm the room connection immediately; do not make room creation depend on a client hello round-trip.
+    reply(server, { type: "connected", role, seat });
 
     const chat = await this.ctx.storage.get("chat") || [];
     reply(server, { type: "chat_history", messages: chat });
