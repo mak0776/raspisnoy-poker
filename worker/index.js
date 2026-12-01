@@ -12,8 +12,17 @@ function safeCode(value) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (url.pathname === "/health") {
-      return Response.json({ ok: true, service: "raspisnoy-poker-realtime" });
+      return Response.json({ ok: true, service: "raspisnoy-poker-realtime" }, { headers: cors });
+    }
+    const check = url.pathname.match(/^\/check\/([A-Z0-9]{6})$/);
+    if (check) {
+      const id = env.GAME_ROOMS.idFromName(check[1]);
+      const response = await env.GAME_ROOMS.get(id).fetch(new Request("https://room.internal/check"));
+      const body = await response.text();
+      return new Response(body, { status: response.status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
     }
     const match = url.pathname.match(/^\/room\/([A-Z0-9]{6})$/);
     if (!match) return new Response("Not found", { status: 404 });
@@ -42,6 +51,15 @@ export class GameRoom extends DurableObject {
 
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === "/check") {
+      const meta = await this.ctx.storage.get("meta");
+      const hostOnline = this.ctx.getWebSockets("host").some((ws) => ws.readyState === WebSocket.OPEN);
+      const players = this.ctx.getWebSockets("player").filter((ws) => ws.readyState === WebSocket.OPEN).length;
+      const result = !meta ? { ok: false, reason: "Комната с таким кодом не найдена." } :
+        !hostOnline ? { ok: false, reason: "Ведущий создал комнату, но сейчас не подключён к серверу." } :
+        { ok: true, freeSeats: Math.max(0, 3 - players), message: "Комната доступна." };
+      return Response.json(result, { headers: { "Cache-Control": "no-store" } });
+    }
     const role = url.searchParams.get("role");
     const name = (url.searchParams.get("name") || "").trim().slice(0, 18);
     if (role !== "host" && role !== "join") return new Response("Invalid role", { status: 400 });
