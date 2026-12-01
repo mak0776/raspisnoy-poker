@@ -238,6 +238,126 @@ body{background:radial-gradient(ellipse at 50% 20%,#183f2c 0,#091b13 58%,#030b08
 .playcard{filter:drop-shadow(0 5px 5px #0005)}
 .playcard em{position:relative;z-index:5;background:#f6e8c8d9;border-radius:4px;padding:2px 3px}
 
+
+/* COMPLETE TABLE EXPERIENCE — full game, lobby and responsive layout */
+:root{--bg:#07130d;--felt:#0e6040;--gold:#e8c477;--muted:#b9cbbd}
+html{background:#050d09}
+body{min-height:100vh;background:radial-gradient(ellipse at 50% 8%,#244d35 0,#10291c 42%,#050d09 100%);background-attachment:fixed}
+.wrap{width:min(100% - 34px,1540px);max-width:1540px;padding:24px 0 48px}
+.brand{margin:8px 0 22px}
+.brand h1{font-size:clamp(28px,3.8vw,48px);letter-spacing:.17em}
+.brand p{font-size:11px;letter-spacing:.25em}
+.panel{padding:22px 24px;border:1px solid #987844;background:linear-gradient(145deg,#172c20f5,#09170ff7);border-radius:20px;box-shadow:0 16px 42px #0008,inset 0 1px #fff1}
+#room>.panel:first-child{background:linear-gradient(135deg,#1d3828,#0b1c12);border-color:#b08a4a}
+#roomCode{font-size:34px!important;letter-spacing:.2em!important}
+#home{max-width:760px;padding:30px 34px;border:1px solid #b18b4c;background:linear-gradient(145deg,#1b3828f5,#09170ff7);box-shadow:0 24px 65px #0009,inset 0 1px #fff2}
+#home .section-title{font-size:27px;text-align:center;margin:0 0 22px}
+#home label{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:#d9c48e}
+#home input{min-height:48px;background:#06140d;border-color:#806b43}
+#home button{min-height:48px}
+#lobby{border-color:#b18b4c;background:linear-gradient(145deg,#1a3425,#0a1a11)}
+#lobby .section-title{font-size:23px}
+#seats{gap:13px;margin:17px 0}
+#seats .lobby-seat{min-height:100px;border-radius:17px;background:linear-gradient(145deg,#234632,#0b2015);border:1px solid #927642;box-shadow:inset 0 1px #fff2,0 8px 18px #0006}
+.lobby-avatar{width:48px;height:48px;flex-basis:48px;font-size:21px}
+#game{padding:22px 26px 26px;background:linear-gradient(155deg,#15291c,#07130c);border:1px solid #b18b4c;box-shadow:0 25px 75px #000b,inset 0 0 0 1px #e6c77a22}
+#game>.topline{padding:0 3px 12px;border-bottom:1px solid #a8894d55}
+#roundTitle{font-size:25px;letter-spacing:.025em}
+#trumpInfo{font-size:13px;color:#d5c397}
+.game-tools{margin:10px 0 0}
+.tool-button{padding:9px 16px;border-radius:12px;background:linear-gradient(145deg,#2c5238,#11291b);border-color:#b99a5d;color:#f8e5b3}
+.felt-table{width:100%;max-width:1400px;min-height:660px;margin:18px auto 28px;padding:48px 46px 24px;grid-template-columns:minmax(230px,1fr) minmax(390px,1.8fr) minmax(230px,1fr);grid-template-rows:145px minmax(280px,1fr) 145px 25px;gap:12px;border:16px solid #3b2414;outline:2px solid #d6b66e;border-radius:49% / 34%;background:radial-gradient(ellipse at 50% 43%,#23845a 0,#146342 38%,#0b4a31 72%,#073523 100%);box-shadow:inset 0 0 0 3px #e3c37c,inset 0 0 0 9px #55351e,inset 0 0 95px #00190f,0 22px 48px #000b}
+.felt-table:after{content:"";position:absolute;inset:10px;border:1px solid #d6b66e55;border-radius:inherit;pointer-events:none}
+.felt-table:before{top:18px;font-size:13px;letter-spacing:.32em;color:#f1d99caa}
+.felt-table .seat{min-height:94px;padding:12px 14px;border:1px solid #c8a76799;border-radius:16px;background:linear-gradient(145deg,#0b3022f2,#061b12f2);box-shadow:0 8px 18px #00170f99,inset 0 1px #fff2}
+.felt-table .seat:before{width:46px;height:46px;font-size:19px;border-color:#f6dfa1;box-shadow:0 3px 12px #0009}
+.felt-table .seat strong{font-size:14px;color:#fff3d4}
+.felt-table .seat small{font-size:11px;color:#c1d5c5}
+.felt-table .seat.me{border:2px solid #f4d58c;background:linear-gradient(145deg,#3b321c,#13281b);box-shadow:0 0 0 3px #e9c36b33,0 0 26px #e9c36b44}
+.felt-table .seat.active-turn{border:2px solid #fff0b6;box-shadow:0 0 0 4px #f4d57c55,0 0 32px #f4d57c88}
+.seat-hand{filter:drop-shadow(0 7px 9px #00150eaa)}
+.seat-card,.back-card{flex-basis:54px;width:54px;height:79px;margin-left:-20px;border-radius:8px;box-shadow:0 7px 14px #000b}
+.seat-card:first-child,.back-card:first-child{margin-left:0}
+.felt-table .seat:nth-child(1) .seat-hand .seat-card,.felt-table .seat:nth-child(1) .seat-hand .back-card,.felt-table .seat:nth-child(3) .seat-hand .seat-card,.felt-table .seat:nth-child(3) .seat-hand .back-card{flex-basis:48px;width:48px;height:70px;margin-left:-24px}
+.felt-table .seat:nth-child(1) .seat-hand .seat-card:first-child,.felt-table .seat:nth-child(1) .seat-hand .back-card:first-child,.felt-table .seat:nth-child(3) .seat-hand .seat-card:first-child,.felt-table .seat:nth-child(3) .seat-hand .back-card:first-child{margin-left:0}
+.seat-card.playable{transform:translateY(-13px) rotate(calc((var(--i) - 4)*3deg))}
+.seat-card.playable:hover{transform:translateY(-23px) scale(1.08);z-index:40}
+.back-card{border:1px solid #e4c87e;background:repeating-linear-gradient(45deg,#123f63 0 5px,#1b5680 5px 8px,#123f63 8px 12px);box-shadow:inset 0 0 0 3px #d5b66d,0 6px 12px #000b}
+.tablecards{width:min(100%,620px)!important;min-height:180px!important;padding:20px!important;border:1px solid #dfc27c!important;border-radius:26px!important;background:radial-gradient(ellipse,#0c4930dd,#062719dd)!important;box-shadow:0 0 0 6px #0a3b2a77,inset 0 0 40px #00170cbb,0 8px 25px #00150c66!important;color:#e5d5a9;font-size:13px}
+.playcard{width:84px;height:120px;min-width:84px;min-height:120px;padding:7px;border-radius:10px;box-shadow:0 10px 20px #000b}
+.played-stack{margin-left:-30px}
+.trump-display{filter:drop-shadow(0 8px 14px #00150c99)}
+.trump-card{border:2px solid #d9b96e;box-shadow:inset 0 0 0 3px #fff7,0 8px 20px #000a}
+#handArea{border:1px solid #9a7944;background:linear-gradient(145deg,#1b3022,#09170f);border-radius:18px}
+#handArea>.section-title{color:#f0d18a}
+#bidArea,#scoreArea{border:1px solid #b18b4c;background:linear-gradient(145deg,#172f20,#09170f);box-shadow:inset 0 1px #fff1}
+#bidChoiceInfo,.status{border-color:#8c7549;background:linear-gradient(145deg,#203e2a,#102419);color:#e9e4d1}
+#scoreboard{overflow-x:auto}
+#scoreboard table{width:100%;border-collapse:collapse}
+#scoreboard th{color:#f2d38e}
+#scoreboard td,#scoreboard th{padding:9px;border-bottom:1px solid #a58a5533}
+#controlSelectArea,#finishedArea{border:1px solid #b18b4c;background:linear-gradient(145deg,#193522,#09170f)}
+.foot{color:#a18a5a;letter-spacing:.12em}
+input,select{min-height:44px;background:#07170e;border:1px solid #806c45;color:#fff2d6}
+button{border-radius:12px}
+button:focus-visible,.seat-card:focus-visible{outline:3px solid #ffe6a1;outline-offset:3px}
+.modal-card{background:linear-gradient(145deg,#1b3d2a,#08190f);border-color:#d0ad65}
+@media(max-width:1050px){
+ .wrap{width:min(100% - 24px,100%);padding-top:16px}
+ .felt-table{min-height:570px;grid-template-columns:minmax(150px,1fr) minmax(260px,1.5fr) minmax(150px,1fr);grid-template-rows:125px minmax(230px,1fr) 125px 24px;padding:42px 25px 20px}
+ .felt-table .seat{padding:9px;min-height:82px}
+ .seat-card,.back-card{flex-basis:45px;width:45px;height:66px;margin-left:-17px}
+ .felt-table .seat:nth-child(1) .seat-hand .seat-card,.felt-table .seat:nth-child(1) .seat-hand .back-card,.felt-table .seat:nth-child(3) .seat-hand .seat-card,.felt-table .seat:nth-child(3) .seat-hand .back-card{flex-basis:40px;width:40px;height:59px;margin-left:-21px}
+}
+@media(max-width:760px){
+ .wrap{width:100%;padding:10px 9px 28px}
+ .brand{margin:7px 0 14px}
+ .brand h1{font-size:clamp(24px,6vw,34px);letter-spacing:.1em}
+ .brand p{font-size:9px;letter-spacing:.13em}
+ .panel{padding:14px;border-radius:16px;margin:10px 0}
+ #home{padding:20px 16px}
+ #game{padding:13px 9px 18px}
+ #roundTitle{font-size:19px}
+ .felt-table{min-height:470px;grid-template-columns:minmax(84px,1fr) minmax(112px,1.15fr) minmax(84px,1fr);grid-template-rows:94px minmax(205px,1fr) 94px 22px;gap:5px;padding:35px 9px 13px;border-width:9px;border-radius:38px}
+ .felt-table:before{top:12px;font-size:9px;letter-spacing:.18em}
+ .felt-table:after{inset:5px}
+ .felt-table .seat{min-height:65px;padding:6px 5px;grid-template-columns:25px minmax(0,1fr);column-gap:4px;border-radius:9px}
+ .felt-table .seat:before{width:23px;height:23px;font-size:10px;border-width:1px}
+ .felt-table .seat strong{font-size:9px}
+ .felt-table .seat small{font-size:7px;line-height:1.2}
+ .felt-table .seat.me:after{font-size:6px;right:4px;top:3px}
+ .seat-card,.back-card{flex-basis:33px;width:33px;height:49px;margin-left:-12px;border-radius:5px}
+ .felt-table .seat:nth-child(1) .seat-hand .seat-card,.felt-table .seat:nth-child(1) .seat-hand .back-card,.felt-table .seat:nth-child(3) .seat-hand .seat-card,.felt-table .seat:nth-child(3) .seat-hand .back-card{flex-basis:28px;width:28px;height:42px;margin-left:-15px}
+ .felt-table .trump-display{left:50%;top:36%;transform:translate(-50%,-50%)}
+ .felt-table .trump-card{width:39px;height:56px}
+ .felt-table .tablecards{width:100%!important;min-height:112px!important;padding:5px 3px!important;border-radius:16px!important}
+ .playcard{width:47px;height:68px;min-width:47px;min-height:68px;padding:4px}
+ .played-stack{margin-left:-22px}
+ #handArea{padding:12px 7px}
+ #handArea .cards{gap:5px;padding:13px 0}
+ #handArea .card{width:42px;height:67px;padding:4px}
+ #bidButtons button{min-width:40px;height:42px}
+ #seats{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #seats .lobby-seat{min-height:76px;padding:8px}
+ .lobby-avatar{flex-basis:30px;width:30px;height:30px;font-size:14px}
+}
+@media(max-width:430px){
+ .felt-table{min-height:420px;grid-template-columns:minmax(72px,1fr) minmax(92px,1fr) minmax(72px,1fr);grid-template-rows:83px minmax(185px,1fr) 83px 20px;padding:31px 6px 10px}
+ .felt-table .seat{grid-template-columns:21px minmax(0,1fr);padding:5px 3px;column-gap:3px}
+ .felt-table .seat:before{width:19px;height:19px;font-size:9px}
+ .felt-table .seat strong{font-size:8px}
+ .felt-table .seat small{font-size:6px}
+ .seat-card,.back-card{flex-basis:29px;width:29px;height:43px;margin-left:-11px}
+ .felt-table .seat:nth-child(1) .seat-hand .seat-card,.felt-table .seat:nth-child(1) .seat-hand .back-card,.felt-table .seat:nth-child(3) .seat-hand .seat-card,.felt-table .seat:nth-child(3) .seat-hand .back-card{flex-basis:25px;width:25px;height:37px;margin-left:-13px}
+ .felt-table .trump-display{top:35%}
+ .felt-table .trump-card{width:34px;height:49px}
+ .felt-table .tablecards{min-height:100px!important}
+ .playcard{width:41px;height:60px;min-width:41px;min-height:60px}
+ .played-stack{margin-left:-19px}
+ .scoregrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #roomCode{font-size:27px!important}
+}
+
 </style></head><body><main class="wrap"><header class="brand"><h1>♠ РАСПИСНОЙ ПОКЕР ♣</h1><p>Четыре игрока · одна комната · общая игра</p></header>
 <section id="home" class="panel"><h2 class="section-title">Начать игру</h2><label class="muted">Ваше имя</label><div class="row"><input id="playerName" class="grow" maxlength="18" placeholder="Введите имя"><button id="createBtn">Создать комнату</button></div><div style="height:14px"></div><label class="muted">Код комнаты</label><div class="row"><input id="roomCodeInput" class="grow" maxlength="6" placeholder="6 символов" autocapitalize="characters"><button id="joinBtn" class="secondary">Войти</button></div><div id="homeMsg" class="status hidden"></div></section>
 <section id="room" class="hidden"><div class="panel"><div class="topline"><div><div class="muted">Комната</div><div style="font-size:28px;color:var(--gold);font-weight:850;letter-spacing:.12em" id="roomCode"></div></div><div class="actions"><button id="copyBtn" class="secondary">Скопировать код</button><button id="leaveBtn" class="danger">Выйти</button></div></div><p class="muted" id="roomHint">Отправьте код трём друзьям.</p><div class="seats" id="seats"></div></div>
