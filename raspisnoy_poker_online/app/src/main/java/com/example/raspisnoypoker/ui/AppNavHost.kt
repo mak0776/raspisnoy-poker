@@ -65,7 +65,7 @@ fun AppNavHost() {
         val count = cardsForMode()
         val deck = newDeck().toMutableList()
         hands = List(4) { p -> (0 until count).map { deck.removeAt(0) }.sortedWith(compareBy<PlayingCard> { it.suit }.thenBy { it.rank }) }
-        seats = names.mapIndexed { i, n -> Seat(n, hands[i]) }
+        seats = names.mapIndexed { i, n -> Seat(n, hands[i], seats.getOrNull(i)?.score ?: 0) }
         current = 0
         played = emptyList()
         tricks = 0
@@ -125,6 +125,10 @@ fun AppNavHost() {
                             LazyColumn(modifier = Modifier.heightIn(max = 260.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 itemsIndexed(hands[current]) { idx, card ->
                                     Row(Modifier.fillMaxWidth().background(Color(0xFFF7F3E8), RoundedCornerShape(8.dp)).clickable {
+                                        val leadSuit = played.firstOrNull()?.second?.suit
+                                        if (leadSuit != null && card.suit != leadSuit && hands[current].any { it.suit == leadSuit }) {
+                                            status = "Нужно положить карту масти $leadSuit"
+                                        } else {
                                         val updated = hands.toMutableList()
                                         val hand = updated[current].toMutableList()
                                         hand.removeAt(idx)
@@ -146,6 +150,7 @@ fun AppNavHost() {
                                         } else {
                                             current = (current + 1) % 4
                                             status = "Ходит: ${names[current]}"
+                                        }
                                         }
                                     }.padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                         Text("${card.label} ${card.suit}", color = card.color, fontWeight = FontWeight.Bold)
