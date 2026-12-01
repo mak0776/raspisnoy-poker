@@ -12,7 +12,7 @@
 <script>
 const MODES=["9-ки","Бескозырка","Тёмная","Процент","Обязон","1000","Золото","Серебро","Процент на 6 карт"];
 const SUITS=["S","H","D","C"], SYMBOL={S:"♠",H:"♥",D:"♦",C:"♣"}, RANKS=["6","7","8","9","10","J","Q","K","A"];
-const REALTIME_URL="wss://raspisnoy-poker-realtime.YOUR-CLOUDFLARE-SUBDOMAIN.workers.dev";
+const REALTIME_URL="wss://raspisnoy-poker-realtime.makoev0776.workers.dev";
 let socket=null,host=false,mySeat=-1,roomCode="",name="",roomState=null;
 const $=id=>document.getElementById(id);
 MODES.forEach((m,i)=>{const o=document.createElement("option");o.value=i;o.textContent=m;$("modeSelect").append(o)});
