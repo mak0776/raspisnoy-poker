@@ -120,6 +120,9 @@ export class GameRoom extends DurableObject {
     }
     const { client, server, seat } = connection;
 
+    // Confirm admission immediately after the WebSocket is accepted.
+    // Do not depend on a client "hello" frame arriving before the UI timeout.
+    reply(server, { type: "connected", role, seat });
     const chat = await this.ctx.storage.get("chat") || [];
     reply(server, { type: "chat_history", messages: chat });
     if (role === "host") {
