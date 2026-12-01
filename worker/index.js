@@ -74,7 +74,6 @@ export class GameRoom extends DurableObject {
     const seat = assignedSeat;
     this.ctx.acceptWebSocket(server, [role === "host" ? "host" : "player"]);
     server.serializeAttachment({ role, seat, name });
-    reply(server, { type: "connected", role, seat, code: url.pathname.split("/").pop() });
 
     const chat = await this.ctx.storage.get("chat") || [];
     reply(server, { type: "chat_history", messages: chat });
@@ -105,6 +104,10 @@ export class GameRoom extends DurableObject {
       data = JSON.parse(message);
     } catch { return; }
 
+    if (data.type === "hello") {
+      reply(ws, { type: "connected", role: attachment.role, seat: attachment.seat });
+      return;
+    }
     if (data.type === "chat_send") {
       const text = typeof data.text === "string" ? data.text.slice(0, 220).trim() : "";
       const allowedStickers = ["😂","🤣","🤡","🙈","🐒","🃏","🥳","💩"];
