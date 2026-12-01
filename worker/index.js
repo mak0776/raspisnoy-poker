@@ -52,8 +52,15 @@ export class GameRoom extends DurableObject {
       if (!meta || !this.ctx.getWebSockets("host").length) {
         return new Response("Room not found or host is offline", { status: 404 });
       }
-      const seat = meta.players.findIndex((p, i) => i > 0 && !p.online && !p.name);
-      if (seat < 0) return new Response("Room is full", { status: 409 });
+      // Allocate seats from live WebSocket connections, not only stored metadata.
+      // A dropped connection may leave an old "online" flag in storage.
+      const occupied = new Set(
+        this.ctx.getWebSockets("player")
+          .map((ws) => ws.deserializeAttachment()?.seat)
+          .filter((seat) => Number.isInteger(seat) && seat >= 1 && seat <= 3)
+      );
+      const seat = [1, 2, 3].find((candidate) => !occupied.has(candidate));
+      if (seat === undefined) return new Response("Room is full", { status: 409 });
       assignedSeat = seat;
       meta.players[seat] = { seat, name, online: true };
       await this.ctx.storage.put("meta", meta);
