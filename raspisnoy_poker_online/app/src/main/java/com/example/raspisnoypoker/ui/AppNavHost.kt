@@ -58,7 +58,7 @@ fun AppNavHost() {
     }
     fun newDeck(): List<PlayingCard> {
         val suits = listOf("♠", "♥", "♦", "♣")
-        return (suits.flatMap { s -> (6..14).map { r -> PlayingCard(s, r) } } +
+        return (suits.flatMap { s -> (6..14).filterNot { (s == "♠" || s == "♣") && it == 6 }.map { r -> PlayingCard(s, r) } } +
             listOf(PlayingCard("", 0, 1), PlayingCard("", 0, 2))).shuffled()
     }
     fun startRound() {
@@ -78,7 +78,7 @@ fun AppNavHost() {
         Surface(modifier = Modifier.fillMaxSize(), color = felt) {
             Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("РАСПИСНОЙ ПОКЕР", color = gold, fontSize = 25.sp, fontWeight = FontWeight.Black)
-                Text("4 игрока • 36 карт + 2 джокера", color = Color.White.copy(alpha = .8f), fontSize = 13.sp)
+                Text("4 игрока • 36 карт: 34 обычные + 2 джокера", color = Color.White.copy(alpha = .8f), fontSize = 13.sp)
                 if (!started) {
                     Card(backgroundColor = Color(0xFF14513D), shape = RoundedCornerShape(16.dp), elevation = 4.dp) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
