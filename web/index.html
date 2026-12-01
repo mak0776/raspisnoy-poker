@@ -890,8 +890,12 @@ function openRealtime(role){
     }catch(err){console.error("Realtime message error",err)}
    };
    socket.onopen=()=>{
+    // A successful WebSocket open means the server accepted the room connection.
+    // Do not wait for an additional application-level "connected" frame.
+    opened=true;
     try{socket.send(JSON.stringify({type:"hello"}))}
-    catch(e){finish(new Error("Не удалось подтвердить соединение с сервером."))}
+    catch(e){console.warn("Не удалось отправить hello:",e)}
+    finish();
    };
    socket.onerror=()=>{if(!settled)finish(new Error("Не удалось подключиться к серверу комнат. Проверьте доступность сервера."));};
    socket.onclose=e=>{
