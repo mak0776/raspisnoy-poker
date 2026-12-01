@@ -54,13 +54,13 @@ $("scoreArea").classList.toggle("hidden",s.phase!=="round_end"||me!==0);$("nextR
 }
 $("scoreboard").innerHTML=roomState.results.length?roomState.results.map(r=>'<div>Раунд '+r.round+' · '+esc(r.mode)+': '+r.scores.map((v,i)=>esc(r.names[i])+': '+v).join(" | ")+'</div>').join(""):"Пока нет записанных результатов";
 }
-async function makePeer(id){return new Promise((resolve,reject)=>{if(typeof window.Peer!=="function"){reject(new Error("Библиотека связи PeerJS не загрузилась. Обновите страницу или проверьте доступ к CDN."));return;}peer=new Peer(id,{debug:0});peer.on("open",resolve);peer.on("error",reject)})}
+async function makePeer(id){return new Promise((resolve,reject)=>{if(typeof window.Peer!=="function"){reject(new Error("PeerJS не загрузился: проверьте доступ к CDN."));return;}let settled=false;const timer=setTimeout(()=>{if(!settled){settled=true;try{peer?.destroy()}catch{}reject(new Error("Сервер связи не ответил за 15 секунд. Возможно, сеть блокирует PeerJS."));}},15000);try{peer=new Peer(id,{debug:1});peer.on("open",value=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value)});peer.on("error",error=>{if(settled)return;settled=true;clearTimeout(timer);reject(error)});}catch(error){clearTimeout(timer);reject(error)}})}
 function showRoom(){ $("home").classList.add("hidden");$("room").classList.remove("hidden")}
 $("createBtn").onclick=async()=>{
  name=$("playerName").value.trim();
  if(!name){msg("Введите имя.");return;}
  roomCode=code();host=true;mySeat=0;hostPeerId="rpk-"+roomCode.toLowerCase();
- $("createBtn").disabled=true;
+ $("createBtn").disabled=true;$("createBtn").textContent="Подключаемся…";msg("Создаём комнату и подключаемся к серверу связи…");
  try{
   await makePeer(hostPeerId);
   roomState=freshState();
@@ -84,16 +84,16 @@ $("createBtn").onclick=async()=>{
     }
    });
   });
-  render();
+  $("homeMsg").classList.add("hidden");render();
  }catch(e){
   msg("Не удалось открыть комнату: "+(e?.message||"ошибка соединения"));
-  $("createBtn").disabled=false;host=false;
+  $("createBtn").disabled=false;$("createBtn").textContent="Создать комнату";host=false;
  }
 };
 $("joinBtn").onclick=async()=>{
  name=$("playerName").value.trim();roomCode=$("roomCodeInput").value.trim().toUpperCase();
  if(!name||roomCode.length!==6){msg("Введите имя и шестизначный код.");return;}
- $("joinBtn").disabled=true;
+ $("joinBtn").disabled=true;$("joinBtn").textContent="Подключаемся…";msg("Подключаемся к комнате…");
  try{
   await makePeer();
   hostConn=peer.connect("rpk-"+roomCode.toLowerCase(),{reliable:true});
@@ -106,7 +106,7 @@ $("joinBtn").onclick=async()=>{
   hostConn.on("error",()=>msg("Не удалось подключиться к комнате."));
   hostConn.on("close",()=>msg("Связь с ведущим потеряна."));
  }catch(e){msg("Не удалось подключиться: "+(e?.message||"ошибка соединения"));}
- $("joinBtn").disabled=false;
+ $("joinBtn").disabled=false;$("joinBtn").textContent="Войти";
 };
 $("readyBtn").onclick=()=>sendHost({type:"ready",value:!roomState.players[mySeat].ready});
 $("startBtn").onclick=()=>sendHost({type:"start"});
