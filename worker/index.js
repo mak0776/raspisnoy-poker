@@ -93,8 +93,14 @@ export class GameRoom extends DurableObject {
       server.serializeAttachment({ role, seat, name });
       reply(server, { type: "connected", role, seat });
       return { client, server, seat };
-    });
-    const { client, server } = connection;
+      });
+    } catch (error) {
+      const message = error?.message || "Не удалось подключиться к комнате.";
+      const status = message.includes("уже есть ведущий") || message.includes("свободных мест") ? 409 :
+        message.includes("не найдена") ? 404 : 400;
+      return new Response(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+    }
+    const { client, server, seat } = connection;
 
     const chat = await this.ctx.storage.get("chat") || [];
     reply(server, { type: "chat_history", messages: chat });
