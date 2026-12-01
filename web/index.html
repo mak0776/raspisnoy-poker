@@ -607,7 +607,7 @@ const head='<thead><tr><th rowspan="2">Этап / раздача</th>'+players.m
 const totals=players.map((_,p)=>deals.reduce((sum,r)=>sum+Number(r.scores?.[p]||0),0));
 $("ledgerContent").innerHTML='<table class="ledger-table ledger-wide">'+head+'<tbody>'+rows.join("")+controlRow+'</tbody><tfoot><tr><td>ИТОГО</td>'+totals.map(v=>'<td colspan="2"></td><td class="ledger-total">'+v+'</td>').join("")+'</tr></tfoot></table>';
 }
-function code(){return Math.random().toString(36).slice(2,8).toUpperCase()}
+function code(){const chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";const bytes=new Uint8Array(6);crypto.getRandomValues(bytes);return Array.from(bytes,b=>chars[b%chars.length]).join("")}
 function say(t){const el=$("log");el.innerHTML="<div>"+esc(t)+"</div>"+el.innerHTML}
 function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function deck(){let d=[];for(const s of SUITS)for(const r of RANKS){const c=r+s;if(c!=="6S"&&c!=="6C")d.push(c)}return d.concat(["JR","JB"])}
@@ -799,7 +799,7 @@ function handleServerMessage(data){
   roomState=data.state;mySeat=0;broadcast();return;
  }
  if(data.type==="peer_joined"&&host){
-  const p=roomState?.players?.[data.seat];if(p){roomState.players[data.seat]={seat:data.seat,name:data.name,ready:false,online:true};say(data.name+" подключился.");broadcast();}return;
+  if(roomState&&Number.isInteger(data.seat)&&data.seat>=1&&data.seat<=3){roomState.players[data.seat]={seat:data.seat,name:data.name||"Игрок",ready:false,online:true};say((data.name||"Игрок")+" подключился.");broadcast();}return;
  }
  if(data.type==="peer_left"&&host){
   if(roomState?.players?.[data.seat]){roomState.players[data.seat]={seat:data.seat,name:"",ready:false,online:false};say("Игрок "+(data.seat+1)+" отключился.");broadcast();}return;
@@ -811,31 +811,47 @@ function handleServerMessage(data){
 function openRealtime(role){
  return new Promise((resolve,reject)=>{
   if(REALTIME_URL.includes("YOUR-CLOUDFLARE-SUBDOMAIN")){reject(new Error("Сервер подготовлен, но адрес Cloudflare ещё не настроен."));return;}
-  let settled=false;
-  const timer=setTimeout(()=>{if(!settled){settled=true;try{socket?.close()}catch{}reject(new Error("Сервер не ответил за 15 секунд."));}},15000);
+  let settled=false,opened=false;
+  const finish=(error)=>{
+   if(settled)return;settled=true;clearTimeout(timer);
+   if(error)reject(error);else resolve();
+  };
+  const timer=setTimeout(()=>{if(!settled){try{socket?.close()}catch{}finish(new Error("Сервер не подтвердил создание комнаты за 15 секунд."));}},15000);
   try{
    const url=new URL(REALTIME_URL+"/room/"+roomCode);
    url.searchParams.set("role",role);url.searchParams.set("name",name);
    socket=new WebSocket(url.toString());
-   socket.onmessage=e=>{try{handleServerMessage(JSON.parse(e.data))}catch(err){console.error("Realtime message error",err)}};
-   socket.onopen=()=>{if(settled)return;settled=true;clearTimeout(timer);resolve()};
-   socket.onerror=()=>{if(!settled){settled=true;clearTimeout(timer);reject(new Error("Не удалось подключиться к серверу комнат."));}};
-   socket.onclose=()=>{if(!settled){settled=true;clearTimeout(timer);reject(new Error("Сервер отклонил подключение. Проверьте код комнаты."));}else if(roomState){msg("Соединение с сервером потеряно. Обновите страницу для повторной попытки.");}};
-  }catch(e){clearTimeout(timer);reject(e)}
+   socket.onmessage=e=>{
+    try{
+     const data=JSON.parse(e.data);
+     handleServerMessage(data);
+     if(data.type==="connected"&&data.role===role){opened=true;finish();}
+     else if(data.type==="error"&&!settled)finish(new Error(data.message||"Сервер отклонил подключение."));
+    }catch(err){console.error("Realtime message error",err)}
+   };
+   socket.onopen=()=>{};
+   socket.onerror=()=>{if(!settled)finish(new Error("Не удалось подключиться к серверу комнат. Проверьте доступность сервера."));};
+   socket.onclose=e=>{
+    if(!settled)finish(new Error(e?.reason||"Сервер не подтвердил подключение. Попробуйте создать комнату ещё раз."));
+    else if(roomState&&opened)msg("Соединение с сервером потеряно. Обновите страницу для повторной попытки.");
+   };
+  }catch(e){finish(e)}
  });
 }
 $("createBtn").onclick=async()=>{
  name=$("playerName").value.trim();
  if(!name){msg("Введите имя.");return;}
  roomCode=code();host=true;mySeat=0;
+ roomState=freshState();roomState.players[0]={seat:0,name,ready:false,online:true};
  $("createBtn").disabled=true;$("createBtn").textContent="Подключаемся…";msg("Создаём комнату на сервере…");
  try{
   await openRealtime("host");
-  roomState=freshState();roomState.players[0]={seat:0,name,ready:false,online:true};
   $("homeMsg").classList.add("hidden");broadcast();
  }catch(e){
+  try{socket?.close()}catch{}
+  socket=null;roomState=null;
   msg("Не удалось создать комнату: "+(e?.message||"ошибка соединения"));
-  $("createBtn").disabled=false;$("createBtn").textContent="Создать комнату";host=false;
+  $("createBtn").disabled=false;$("createBtn").textContent="Создать комнату";host=false;mySeat=-1;
  }
 };
 $("joinBtn").onclick=async()=>{
