@@ -581,6 +581,27 @@ button:focus-visible,.seat-card:focus-visible{outline:3px solid #ffe6a1;outline-
 #trickArea.tablecards{position:relative!important;z-index:10000!important;grid-area:center!important;display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:none!important;isolation:isolate!important}
 .felt-table .played-stack{position:relative!important;z-index:10001!important}
 .felt-table .playcard{position:relative!important;z-index:10002!important}
+
+/* Player hands stay on the OUTER edge of the table; never place them in the centre trick zone. */
+.felt-table{overflow:visible!important}
+.felt-table .seat{position:relative!important;overflow:visible!important}
+.felt-table .seat-hand{position:absolute!important;z-index:2!important;pointer-events:none!important;max-width:none!important}
+.felt-table .seat:nth-child(1) .seat-hand{left:auto!important;right:calc(100% + 16px)!important;top:50%!important;bottom:auto!important;transform:translateY(-50%) rotate(-90deg)!important;transform-origin:right center!important}
+.felt-table .seat:nth-child(2) .seat-hand{left:50%!important;right:auto!important;top:auto!important;bottom:calc(100% + 16px)!important;transform:translateX(-50%)!important}
+.felt-table .seat:nth-child(3) .seat-hand{left:calc(100% + 16px)!important;right:auto!important;top:50%!important;bottom:auto!important;transform:translateY(-50%) rotate(90deg)!important;transform-origin:left center!important}
+.felt-table .seat:nth-child(4) .seat-hand{left:50%!important;right:auto!important;top:calc(100% + 16px)!important;bottom:auto!important;transform:translateX(-50%)!important}
+@media(max-width:760px){
+.felt-table .seat:nth-child(1) .seat-hand{right:calc(100% + 7px)!important;left:auto!important;transform:translateY(-50%) rotate(-90deg) scale(.68)!important;transform-origin:right center!important}
+.felt-table .seat:nth-child(2) .seat-hand{bottom:calc(100% + 7px)!important;top:auto!important;transform:translateX(-50%) scale(.68)!important}
+.felt-table .seat:nth-child(3) .seat-hand{left:calc(100% + 7px)!important;right:auto!important;transform:translateY(-50%) rotate(90deg) scale(.68)!important;transform-origin:left center!important}
+.felt-table .seat:nth-child(4) .seat-hand{top:calc(100% + 7px)!important;bottom:auto!important;transform:translateX(-50%) scale(.68)!important}
+}
+@media(max-width:430px){
+.felt-table .seat:nth-child(1) .seat-hand{right:calc(100% + 4px)!important;transform:translateY(-50%) rotate(-90deg) scale(.58)!important}
+.felt-table .seat:nth-child(2) .seat-hand{bottom:calc(100% + 5px)!important;transform:translateX(-50%) scale(.58)!important}
+.felt-table .seat:nth-child(3) .seat-hand{left:calc(100% + 4px)!important;transform:translateY(-50%) rotate(90deg) scale(.58)!important}
+.felt-table .seat:nth-child(4) .seat-hand{top:calc(100% + 5px)!important;transform:translateX(-50%) scale(.58)!important}
+}
 </style></head><body><main class="wrap"><header class="brand"><h1>♠ РАСПИСНОЙ ПОКЕР ♣</h1><p>Четыре игрока · одна комната · общая игра</p></header>
 <section id="home" class="panel"><h2 class="section-title">Начать игру</h2><label class="muted">Ваше имя</label><div class="row"><input id="playerName" class="grow" maxlength="18" placeholder="Введите имя"><button id="createBtn">Создать комнату</button></div><div style="height:14px"></div><label class="muted">Код комнаты</label><div class="row"><input id="roomCodeInput" class="grow" maxlength="6" placeholder="6 символов" autocapitalize="characters"><button id="joinBtn" class="secondary">Войти</button></div><div id="homeMsg" class="status hidden"></div></section>
 <section id="room" class="hidden"><div class="panel"><div class="topline"><div><div class="muted">Комната</div><div style="font-size:28px;color:var(--gold);font-weight:850;letter-spacing:.12em" id="roomCode"></div></div><div class="actions"><button id="copyBtn" class="secondary">Скопировать код</button><button id="leaveBtn" class="danger">Выйти</button></div></div><p class="muted" id="roomHint">Отправьте код трём друзьям.</p><div class="seats" id="seats"></div></div>
