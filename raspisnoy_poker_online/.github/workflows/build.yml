@@ -21,6 +21,7 @@ jobs:
 
       - name: Write google-services.json from secret (if provided)
         if: ${{ secrets.ANDROID_GOOGLE_SERVICES_JSON != '' }}
+        working-directory: raspisnoy_poker_online
         run: |
           echo "Decoding google-services.json from secret..."
           echo "${{ secrets.ANDROID_GOOGLE_SERVICES_JSON }}" | base64 --decode > app/google-services.json
@@ -32,13 +33,14 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: ${{ runner.os }}-gradle-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties') }}
+          key: ${{ runner.os }}-gradle-${{ hashFiles('raspisnoy_poker_online/**/*.gradle*', 'raspisnoy_poker_online/**/gradle-wrapper.properties') }}
           restore-keys: |
             ${{ runner.os }}-gradle-
 
       - name: Install dependencies & build APK
         uses: gradle/gradle-build-action@v2
         with:
+          build-root-directory: raspisnoy_poker_online
           arguments: ':app:assembleDebug'
           gradle-version: '8.4'
 
@@ -46,4 +48,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: app-debug-apk
-          path: app/build/outputs/apk/debug/*.apk
+          path: raspisnoy_poker_online/app/build/outputs/apk/debug/*.apk
