@@ -8,12 +8,12 @@
 <section id="room" class="hidden"><div class="panel"><div class="topline"><div><div class="muted">Комната</div><div style="font-size:28px;color:var(--gold);font-weight:850;letter-spacing:.12em" id="roomCode"></div></div><div class="actions"><button id="copyBtn" class="secondary">Скопировать код</button><button id="leaveBtn" class="danger">Выйти</button></div></div><p class="muted" id="roomHint">Отправьте код трём друзьям.</p><div class="seats" id="seats"></div></div>
 <div class="panel" id="lobby"><div class="topline"><h2 class="section-title">Настройки партии</h2><span class="pill" id="connectionState">Соединение</span></div><div class="row"><div class="grow"><label class="muted">Режим следующего раунда</label><select id="modeSelect" style="width:100%"></select></div><div class="grow"><label class="muted">Какой джокер старше</label><select id="jokerSelect" style="width:100%"><option value="JR">Красный джокер</option><option value="JB">Чёрный джокер</option></select></div></div><div class="actions" style="margin-top:12px"><button id="readyBtn" class="secondary">Готов</button><button id="startBtn">Начать раздачу</button></div></div>
 <div class="panel hidden" id="game"><div class="topline"><div><div class="section-title" id="roundTitle">Раунд</div><div class="muted" id="trumpInfo"></div></div><span class="pill" id="phaseInfo"></span></div><div class="seats" id="gameSeats"></div><h3 class="section-title">Текущая взятка</h3><div class="tablecards" id="trickArea">Пока никто не ходил</div><div id="bidArea" class="hidden"><h3 class="section-title">Ваш заказ</h3><div class="actions" id="bidButtons"></div></div><div id="handArea"><h3 class="section-title">Ваши карты</h3><div class="cards" id="hand"></div></div><div id="scoreArea" class="hidden"><h3 class="section-title">Записать очки за раунд</h3><div class="scoregrid" id="scoreInputs"></div><button id="saveScores" style="margin-top:10px">Сохранить результат</button></div><div class="actions"><button id="nextRound" class="hidden">Следующий раунд</button></div></div>
-<div class="panel"><h3 class="section-title">История и очки</h3><div id="scoreboard" class="muted">Партия ещё не началась.</div><div class="log" id="log"></div></div></section><div class="foot">Бесплатная тестовая версия. Для связи игроков используется WebRTC и публичный сервер сигнализации PeerJS.</div></main>
-<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<div class="panel"><h3 class="section-title">История и очки</h3><div id="scoreboard" class="muted">Партия ещё не началась.</div><div class="log" id="log"></div></div></section><div class="foot">Онлайн-комнаты работают через сервер WebSocket.</div></main>
 <script>
 const MODES=["9-ки","Бескозырка","Тёмная","Процент","Обязон","1000","Золото","Серебро","Процент на 6 карт"];
 const SUITS=["S","H","D","C"], SYMBOL={S:"♠",H:"♥",D:"♦",C:"♣"}, RANKS=["6","7","8","9","10","J","Q","K","A"];
-let peer=null,host=false,hostConn=null,connections=new Map(),mySeat=-1,roomCode="",name="",roomState=null,ready=false,hostPeerId="";
+const REALTIME_URL="wss://raspisnoy-poker-realtime.YOUR-CLOUDFLARE-SUBDOMAIN.workers.dev";
+let socket=null,host=false,mySeat=-1,roomCode="",name="",roomState=null;
 const $=id=>document.getElementById(id);
 MODES.forEach((m,i)=>{const o=document.createElement("option");o.value=i;o.textContent=m;$("modeSelect").append(o)});
 function msg(t){$("homeMsg").textContent=t;$("homeMsg").classList.remove("hidden")}
@@ -27,9 +27,8 @@ function rank(c){return RANKS.indexOf(c.slice(0,-1))}
 function cardText(c){if(c==="JR")return "🃏 КРАСНЫЙ";if(c==="JB")return "🃏 ЧЁРНЫЙ";return c.slice(0,-1)+SYMBOL[suit(c)]}
 function beats(a,b,led,trump,high){if(a===b)return false;if(a==="JR"||a==="JB")return b!=="JR"&&b!=="JB"||a===high&&b!==high;if(b==="JR"||b==="JB")return false;let sa=suit(a),sb=suit(b);if(sa===sb)return rank(a)>rank(b);if(sa===trump&&sb!==trump)return true;if(sb===trump&&sa!==trump)return false;return sa===led&&sb!==led}
 function freshState(){return {players:Array.from({length:4},(_,seat)=>({seat,name:"",ready:false,online:false})),mode:0,jokerHigh:"JR",round:0,phase:"lobby",dealer:3,turn:0,trump:null,cards:9,hands:[[],[],[],[]],bids:[null,null,null,null],tricks:[0,0,0,0],trick:[],winner:null,results:[]}}
-function broadcast(){if(!host)return;for(const [seat,conn] of connections){if(conn.open)conn.send({type:"view",view:viewFor(seat)})}render()}
-function viewFor(seat){const s=JSON.parse(JSON.stringify(roomState));s.hands=s.hands.map((h,i)=>i===seat?h:[]);s.mySeat=seat;return s}
-function sendHost(action){if(host){handleAction(mySeat,action)}else if(hostConn?.open)hostConn.send({type:"action",action})}
+function broadcast(){if(!host||!roomState)return;if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"state",state:roomState}));render()}
+function sendHost(action){if(host){handleAction(mySeat,action)}else if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"action",action}))}
 function handleAction(seat,a){if(!host||!roomState)return;const s=roomState,p=s.players[seat];if(!p)return;
 if(a.type==="ready"){p.ready=a.value;broadcast();return}
 if(a.type==="mode"&&seat===0&&s.phase==="lobby"){s.mode=+a.value;s.jokerHigh=a.joker;broadcast();return}
@@ -41,7 +40,7 @@ if(a.type==="next"&&s.phase==="round_end"&&seat===0){broadcast()}
 }
 function legalCards(hand,trick,trump){if(!trick.length)return hand;const lead=suit(trick[0].card);if(!lead)return hand;const same=hand.filter(c=>suit(c)===lead);if(same.length)return same;if(trump){const ts=hand.filter(c=>suit(c)===trump);if(ts.length)return ts}return hand}
 function startRound(){const s=roomState;s.cards=s.mode===8?6:9;s.hands=[[],[],[],[]];const d=shuffle(deck());for(let i=0;i<4;i++)s.hands[i]=d.slice(i*s.cards,(i+1)*s.cards);s.trump=s.mode===1?null:SUITS[Math.floor(Math.random()*4)];s.bids=[null,null,null,null];s.tricks=[0,0,0,0];s.trick=[];s.winner=null;s.phase=s.mode===2?"playing":"bidding";s.turn=(s.dealer+1)%4;s.round++;broadcast();say("Начался раунд "+s.round+". В колоде 34 обычные карты и 2 джокера.")}
-function render(){if(!roomState)return;const s=roomState;const me=s.mySeat??mySeat;$("home").classList.add("hidden");$("room").classList.remove("hidden");$("roomCode").textContent=roomCode;$("connectionState").textContent=host?"Вы ведущий":hostConn?.open?"Подключено":"Связь…";
+function render(){if(!roomState)return;const s=roomState;const me=s.mySeat??mySeat;$("home").classList.add("hidden");$("room").classList.remove("hidden");$("roomCode").textContent=roomCode;$("connectionState").textContent=host?"Вы ведущий":socket?.readyState===WebSocket.OPEN?"Подключено":"Связь…";
 $("seats").innerHTML=s.players.map((p,i)=>'<div class="seat '+(i===me?'me':'')+'"><strong>'+(i+1)+'. '+esc(p.name||"Ожидание игрока")+'</strong><small>'+(p.online?"В сети":p.name?"Отключён":"Свободно")+(p.ready?" · готов":"")+(i===0?" · ведущий":"")+'</small></div>').join("");
 $("lobby").classList.toggle("hidden",s.phase!=="lobby");$("game").classList.toggle("hidden",s.phase==="lobby");
 $("modeSelect").value=s.mode;$("jokerSelect").value=s.jokerHigh;$("readyBtn").textContent=s.players[me]?.ready?"Не готов":"Готов";$("startBtn").disabled=!host||s.players.some(p=>!p.name||!p.ready);
@@ -54,59 +53,63 @@ $("scoreArea").classList.toggle("hidden",s.phase!=="round_end"||me!==0);$("nextR
 }
 $("scoreboard").innerHTML=roomState.results.length?roomState.results.map(r=>'<div>Раунд '+r.round+' · '+esc(r.mode)+': '+r.scores.map((v,i)=>esc(r.names[i])+': '+v).join(" | ")+'</div>').join(""):"Пока нет записанных результатов";
 }
-async function makePeer(id){return new Promise((resolve,reject)=>{if(typeof window.Peer!=="function"){reject(new Error("PeerJS не загрузился: проверьте доступ к CDN."));return;}let settled=false;const timer=setTimeout(()=>{if(!settled){settled=true;try{peer?.destroy()}catch{}reject(new Error("Сервер сигнализации не ответил за 15 секунд."));}},15000);try{peer=new Peer(id,{debug:3,config:{iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:["turn:eu-0.turn.peerjs.com:3478","turn:us-0.turn.peerjs.com:3478"],username:"peerjs",credential:"peerjsp"}],sdpSemantics:"unified-plan"}});peer.on("open",value=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value)});peer.on("error",error=>{const detail=error?.type?error.type+(error.message?": "+error.message:""):(error?.message||String(error));if(!settled){settled=true;clearTimeout(timer);reject(new Error(detail));}else{console.error("PeerJS error",error);msg("Ошибка связи: "+detail);}});}catch(error){clearTimeout(timer);reject(error)}})}
-function showRoom(){ $("home").classList.add("hidden");$("room").classList.remove("hidden")}
+function handleServerMessage(data){
+ if(!data)return;
+ if(data.type==="connected"){
+  if(data.role==="join"){mySeat=data.seat;}
+  return;
+ }
+ if(data.type==="restore_state"&&host){
+  roomState=data.state;mySeat=0;broadcast();return;
+ }
+ if(data.type==="peer_joined"&&host){
+  const p=roomState?.players?.[data.seat];if(p){roomState.players[data.seat]={seat:data.seat,name:data.name,ready:false,online:true};say(data.name+" подключился.");broadcast();}return;
+ }
+ if(data.type==="peer_left"&&host){
+  if(roomState?.players?.[data.seat]){roomState.players[data.seat]={seat:data.seat,name:"",ready:false,online:false};say("Игрок "+(data.seat+1)+" отключился.");broadcast();}return;
+ }
+ if(data.type==="action"&&host){handleAction(data.seat,data.action);return;}
+ if(data.type==="view"&&!host){roomState=data.view;render();return;}
+ if(data.type==="error"){msg(data.message||"Ошибка сервера.");}
+}
+function openRealtime(role){
+ return new Promise((resolve,reject)=>{
+  if(REALTIME_URL.includes("YOUR-CLOUDFLARE-SUBDOMAIN")){reject(new Error("Сервер подготовлен, но адрес Cloudflare ещё не настроен."));return;}
+  let settled=false;
+  const timer=setTimeout(()=>{if(!settled){settled=true;try{socket?.close()}catch{}reject(new Error("Сервер не ответил за 15 секунд."));}},15000);
+  try{
+   const url=new URL(REALTIME_URL+"/room/"+roomCode);
+   url.searchParams.set("role",role);url.searchParams.set("name",name);
+   socket=new WebSocket(url.toString());
+   socket.onmessage=e=>{try{handleServerMessage(JSON.parse(e.data))}catch(err){console.error("Realtime message error",err)}};
+   socket.onopen=()=>{if(settled)return;settled=true;clearTimeout(timer);resolve()};
+   socket.onerror=()=>{if(!settled){settled=true;clearTimeout(timer);reject(new Error("Не удалось подключиться к серверу комнат."));}};
+   socket.onclose=()=>{if(!settled){settled=true;clearTimeout(timer);reject(new Error("Сервер отклонил подключение. Проверьте код комнаты."));}else if(roomState){msg("Соединение с сервером потеряно. Обновите страницу для повторной попытки.");}};
+  }catch(e){clearTimeout(timer);reject(e)}
+ });
+}
 $("createBtn").onclick=async()=>{
  name=$("playerName").value.trim();
  if(!name){msg("Введите имя.");return;}
- roomCode=code();host=true;mySeat=0;hostPeerId="rpk-"+roomCode.toLowerCase();
- $("createBtn").disabled=true;$("createBtn").textContent="Подключаемся…";msg("Создаём комнату и подключаемся к серверу связи…");
+ roomCode=code();host=true;mySeat=0;
+ $("createBtn").disabled=true;$("createBtn").textContent="Подключаемся…";msg("Создаём комнату на сервере…");
  try{
-  await makePeer(hostPeerId);
-  roomState=freshState();
-  roomState.players[0]={seat:0,name,ready:false,online:true};
-  peer.on("connection",conn=>{
-   let seat=-1;
-   conn.on("data",data=>{
-    if(data.type==="hello"){
-     seat=roomState.players.findIndex((p,i)=>i>0&&!p.name);
-     if(seat<0){conn.send({type:"error",message:"Комната заполнена"});conn.close();return;}
-     roomState.players[seat]={seat,name:data.name,ready:false,online:true};
-     connections.set(seat,conn);
-     conn.send({type:"welcome",seat,code:roomCode,view:viewFor(seat)});
-     broadcast();
-    }else if(data.type==="action"&&seat>=0){handleAction(seat,data.action);}
-   });
-   conn.on("close",()=>{
-    if(seat>=0&&roomState){
-     roomState.players[seat].online=false;roomState.players[seat].ready=false;
-     connections.delete(seat);broadcast();
-    }
-   });
-  });
-  $("homeMsg").classList.add("hidden");render();
+  await openRealtime("host");
+  roomState=freshState();roomState.players[0]={seat:0,name,ready:false,online:true};
+  $("homeMsg").classList.add("hidden");broadcast();
  }catch(e){
-  msg("Не удалось открыть комнату: "+(e?.message||"ошибка соединения"));
+  msg("Не удалось создать комнату: "+(e?.message||"ошибка соединения"));
   $("createBtn").disabled=false;$("createBtn").textContent="Создать комнату";host=false;
  }
 };
 $("joinBtn").onclick=async()=>{
  name=$("playerName").value.trim();roomCode=$("roomCodeInput").value.trim().toUpperCase();
  if(!name||roomCode.length!==6){msg("Введите имя и шестизначный код.");return;}
- $("joinBtn").disabled=true;$("joinBtn").textContent="Подключаемся…";msg("Подключаемся к комнате…");
+ host=false;$("joinBtn").disabled=true;$("joinBtn").textContent="Подключаемся…";msg("Подключаемся к серверу комнаты…");
  try{
-  await makePeer();
-  hostConn=peer.connect("rpk-"+roomCode.toLowerCase(),{reliable:true});
-  let connected=false;const joinTimer=setTimeout(()=>{if(!connected){msg("Не удалось найти комнату с таким кодом. Проверьте код и убедитесь, что ведущий не закрыл страницу.");try{hostConn.close();peer.destroy()}catch{}}},20000);
-  hostConn.on("open",()=>{connected=true;clearTimeout(joinTimer);msg("Соединение установлено. Входим в комнату…");hostConn.send({type:"hello",name});});
-  hostConn.on("data",data=>{
-   if(data.type==="welcome"){mySeat=data.seat;roomState=data.view;render();}
-   else if(data.type==="view"){roomState=data.view;render();}
-   else if(data.type==="error"){msg(data.message);}
-  });
-  hostConn.on("error",e=>{clearTimeout(joinTimer);msg("Ошибка подключения: "+(e?.type||e?.message||"неизвестная ошибка"));});
-  hostConn.on("close",()=>{clearTimeout(joinTimer);if(!connected)msg("Соединение с комнатой не установлено. Проверьте код и попробуйте ещё раз.");else msg("Связь с ведущим потеряна.");});
- }catch(e){msg("Не удалось подключиться: "+(e?.message||"ошибка соединения"));}
+  await openRealtime("join");
+  $("homeMsg").classList.add("hidden");
+ }catch(e){msg("Не удалось подключиться: "+(e?.message||"ошибка соединения"));try{socket?.close()}catch{}}
  $("joinBtn").disabled=false;$("joinBtn").textContent="Войти";
 };
 $("readyBtn").onclick=()=>sendHost({type:"ready",value:!roomState.players[mySeat].ready});
@@ -115,6 +118,6 @@ $("modeSelect").onchange=()=>sendHost({type:"mode",value:$("modeSelect").value,j
 $("jokerSelect").onchange=()=>sendHost({type:"mode",value:$("modeSelect").value,joker:$("jokerSelect").value});
 $("saveScores").onclick=()=>sendHost({type:"save",scores:[0,1,2,3].map(i=>Number($("score"+i).value)||0)});
 $("copyBtn").onclick=()=>navigator.clipboard?.writeText(roomCode).then(()=>say("Код комнаты скопирован."));
-$("leaveBtn").onclick=()=>{try{hostConn?.close();peer?.destroy()}catch{}location.reload()};
+$("leaveBtn").onclick=()=>{try{socket?.close()}catch{}location.reload()};
 window.sendHost=sendHost;
 </script></body></html>
