@@ -829,7 +829,10 @@ function openRealtime(role){
      else if(data.type==="error"&&!settled)finish(new Error(data.message||"Сервер отклонил подключение."));
     }catch(err){console.error("Realtime message error",err)}
    };
-   socket.onopen=()=>{};
+   socket.onopen=()=>{
+    try{socket.send(JSON.stringify({type:"hello"}))}
+    catch(e){finish(new Error("Не удалось подтвердить соединение с сервером."))}
+   };
    socket.onerror=()=>{if(!settled)finish(new Error("Не удалось подключиться к серверу комнат. Проверьте доступность сервера."));};
    socket.onclose=e=>{
     if(!settled)finish(new Error(e?.reason||"Сервер не подтвердил подключение. Попробуйте создать комнату ещё раз."));
