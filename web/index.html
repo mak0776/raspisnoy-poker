@@ -655,16 +655,27 @@ if(a.type==="next"&&s.phase==="round_end"&&seat===0){broadcast()}
 function scheduleBotTurn(){
  if(!host||!roomState)return;
  const s=roomState;
- if(["lobby","finished","round_end","section_intro","control_select"].includes(s.phase))return;
+ if(["lobby","finished","round_end","section_intro","control_select"].includes(s.phase)){
+  clearTimeout(botTimer);botTimer=null;botScheduledKey="";return;
+ }
  const seat=s.turn;
- if(!s.players?.[seat]?.bot)return;
+ if(!s.players?.[seat]?.bot){
+  clearTimeout(botTimer);botTimer=null;botScheduledKey="";return;
+ }
  const key=[s.round,s.phase,seat,(s.bids||[]).join(","),(s.trick||[]).length,(s.hands?.[seat]||[]).length].join(":");
  if(botScheduledKey===key&&botTimer)return;
- clearTimeout(botTimer);botScheduledKey=key;
+ clearTimeout(botTimer);botTimer=null;botScheduledKey=key;
  botTimer=setTimeout(()=>{
-  botTimer=null;const now=roomState;
-  if(!host||!now||now.turn!==seat||now.phase!==s.phase||!now.players?.[seat]?.bot)return;
+  if(botScheduledKey!==key)return;
+  botTimer=null;
+  const now=roomState;
+  if(!host||!now||now.turn!==seat||now.phase!==s.phase||!now.players?.[seat]?.bot){
+   botScheduledKey="";scheduleBotTurn();return;
+  }
   const phase=now.phase,turn=now.turn,bid=now.bids?.[seat],trick=(now.trick||[]).length,hand=(now.hands?.[seat]||[]).length;
+  // Release this turn's lock before handleAction: an accepted action broadcasts
+  // the new state and schedules the next bot synchronously.
+  botScheduledKey="";
   try{
    if(phase==="dark_choice"){
     const cards=now.hands?.[seat]||[],counts=Object.fromEntries(SUITS.map(x=>[x,cards.filter(c=>suit(c)===x).length]));
@@ -675,18 +686,24 @@ function scheduleBotTurn(){
     const made=now.bids.filter(x=>x!==null).length,sum=now.bids.reduce((a,x)=>a+(x===null?0:x),0);
     const forbidden=made===3?now.cards-sum:-1,must=(now.passStreak?.[seat]||0)>=3;
     const valid=n=>Number.isInteger(n)&&n>=0&&n<=now.cards&&n!==forbidden&&(!must||n>0);
-    if(!valid(action?.value)){const safe=Array.from({length:now.cards+1},(_,n)=>n).find(valid);if(safe!==undefined)action={type:"bid",value:safe,blind:now.mode===2||!now.openedHands?.[seat]};}
+    if(!valid(action?.value)){
+     const safe=Array.from({length:now.cards+1},(_,n)=>n).find(valid);
+     if(safe!==undefined)action={type:"bid",value:safe,blind:now.mode===2||!now.openedHands?.[seat]};
+    }
     if(action&&valid(action.value))handleAction(seat,action);
-   }else if(phase==="playing"){const move=botChooseCard(seat);if(move)handleAction(seat,{type:"play",...move});}
-  }catch(err){console.error("Bot action failed",err)}
+   }else if(phase==="playing"){
+    const move=botChooseCard(seat);if(move)handleAction(seat,{type:"play",...move});
+   }
+  }catch(err){console.error("Bot action failed",err);say("Ошибка хода бота: "+(err?.message||err));}
   const after=roomState;
   const accepted=!after||after.phase!==phase||after.turn!==turn||
    (phase==="bidding"&&after.bids?.[seat]!==bid)||
-   (phase==="playing"&&((after.trick||[]).length!==trick||(after.hands?.[seat]||[]).length!==hand));
+   (phase==="playing"&&((after.trick||[]).length!==trick||(after.hands?.[seat]||[]).length<hand))||
+   (phase==="dark_choice"&&(after.phase!=="dark_choice"||after.turn!==turn));
   if(!accepted&&after?.turn===seat&&after.phase===phase&&after.players?.[seat]?.bot){
-   botScheduledKey=key+":retry";
-   botTimer=setTimeout(()=>{botTimer=null;botScheduledKey="";scheduleBotTurn()},650);
-  }else{botScheduledKey="";scheduleBotTurn();}
+   botScheduledKey="";
+   botTimer=setTimeout(()=>{botTimer=null;scheduleBotTurn()},700);
+  }
  },500);
 }
 function botStrength(card,trump){if(card==="JR"||card==="JB")return 14;const r=rank(card),su=suit(card);return 1+r+(su===trump?4:0)}
