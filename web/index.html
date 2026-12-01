@@ -358,6 +358,32 @@ button:focus-visible,.seat-card:focus-visible{outline:3px solid #ffe6a1;outline-
  #roomCode{font-size:27px!important}
 }
 
+
+/* Fix central play surface and make every active card reliably clickable */
+.felt-table .tablecards{
+ background:transparent!important;
+ border:0!important;
+ border-radius:0!important;
+ box-shadow:none!important;
+ outline:0!important;
+ pointer-events:none!important;
+ overflow:visible!important;
+}
+.felt-table .tablecards:empty{display:none}
+.felt-table .seat{z-index:20!important}
+.felt-table .seat-hand{z-index:35!important;pointer-events:none!important}
+.felt-table .seat-card{pointer-events:auto!important;cursor:default}
+.felt-table .seat-card.playable{cursor:pointer!important;pointer-events:auto!important;z-index:45}
+.felt-table .seat-card.playable:focus-visible{outline:3px solid #ffe6a1;outline-offset:3px}
+#jokerChoice{position:relative;z-index:60;pointer-events:auto}
+#jokerChoice button{position:relative;z-index:61;pointer-events:auto}
+@media(max-width:760px){
+ .felt-table .tablecards{background:transparent!important;border:0!important;box-shadow:none!important}
+ .felt-table .seat{z-index:20!important}
+ .felt-table .seat-hand{z-index:35!important}
+ .felt-table .seat-card.playable{z-index:45}
+}
+
 </style></head><body><main class="wrap"><header class="brand"><h1>♠ РАСПИСНОЙ ПОКЕР ♣</h1><p>Четыре игрока · одна комната · общая игра</p></header>
 <section id="home" class="panel"><h2 class="section-title">Начать игру</h2><label class="muted">Ваше имя</label><div class="row"><input id="playerName" class="grow" maxlength="18" placeholder="Введите имя"><button id="createBtn">Создать комнату</button></div><div style="height:14px"></div><label class="muted">Код комнаты</label><div class="row"><input id="roomCodeInput" class="grow" maxlength="6" placeholder="6 символов" autocapitalize="characters"><button id="joinBtn" class="secondary">Войти</button></div><div id="homeMsg" class="status hidden"></div></section>
 <section id="room" class="hidden"><div class="panel"><div class="topline"><div><div class="muted">Комната</div><div style="font-size:28px;color:var(--gold);font-weight:850;letter-spacing:.12em" id="roomCode"></div></div><div class="actions"><button id="copyBtn" class="secondary">Скопировать код</button><button id="leaveBtn" class="danger">Выйти</button></div></div><p class="muted" id="roomHint">Отправьте код трём друзьям.</p><div class="seats" id="seats"></div></div>
@@ -385,10 +411,10 @@ function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){let j=Math.floor(Math
 function suit(c){return c==="JR"||c==="JB"?null:c.slice(-1)}
 function rank(c){return RANKS.indexOf(c.slice(0,-1))}
 function bidMark(n,blind){return blind?(n===0?"⓪":(["⓵","⓶","⓷","⓸","⓹","⓺","⓻","⓼","⓽"][n-1]||"("+n+")")):String(n)}
-function renderSeatHand(s,i,me){if(!["bidding","playing","round_end"].includes(s.phase))return "";const cards=s.hands?.[i]||[];if(!cards.length)return "";const backs=()=>'<div class="seat-hand back-hand" aria-label="Закрытые карты">'+cards.map((_,n)=>'<span class="back-card" style="--i:'+n+'"></span>').join("")+'</div>';if(i!==me)return backs();if(s.phase==="bidding"&&!s.openedHands?.[me])return backs();return '<div class="seat-hand own-hand">'+cards.map((c,n)=>{const legal=s.phase==="playing"&&s.turn===me&&((c==="JR"||c==="JB")||legalCards(cards,s.trick,s.trump).includes(c));const red=suit(c)==="H"||suit(c)==="D";const joker=c==="JR"||c==="JB";return '<button class="seat-card '+(joker?"joker":red?"red":"")+(legal?" playable":"")+'" style="--i:'+n+'" '+(!legal?"disabled":"")+' onclick="'+(joker?"chooseJoker(&quot;"+c+"&quot;)":"playCard(&quot;"+c+"&quot;)")+'">'+cardFace(c)+'</button>'}).join("")+'</div>'}
+function renderSeatHand(s,i,me){if(!["bidding","playing","round_end"].includes(s.phase))return "";const cards=s.hands?.[i]||[];if(!cards.length)return "";const backs=()=>'<div class="seat-hand back-hand" aria-label="Закрытые карты">'+cards.map((_,n)=>'<span class="back-card" style="--i:'+n+'"></span>').join("")+'</div>';if(i!==me)return backs();if(s.phase==="bidding"&&!s.openedHands?.[me])return backs();return '<div class="seat-hand own-hand">'+cards.map((c,n)=>{const legal=s.phase==="playing"&&s.turn===me&&((c==="JR"||c==="JB")||legalCards(cards,s.trick,s.trump).includes(c));const red=suit(c)==="H"||suit(c)==="D";const joker=c==="JR"||c==="JB";return '<button type="button" data-card="'+c+'" aria-label="'+(joker?"Сыграть джокера":("Сыграть "+cardText(c)))+'" class="seat-card '+(joker?"joker":red?"red":"")+(legal?" playable":"")+'" style="--i:'+n+'" '+(!legal?"disabled":"")+'">'+cardFace(c)+'</button>'}).join("")+'</div>'}
 function cardText(c){if(c==="JR")return "🃏 КРАСНЫЙ";if(c==="JB")return "🃏 ЧЁРНЫЙ";return c.slice(0,-1)+SYMBOL[suit(c)]}
 function cardFace(c){if(c==="JR"||c==="JB")return '<span class="face-joker"><b>★</b><small>JOKER</small><b>★</b></span>';const r=c.slice(0,-1),sy=SYMBOL[suit(c)],face=["J","Q","K"].includes(r);return '<span class="card-corner"><b>'+r+'</b><i>'+sy+'</i></span>'+(face?'<span class="face-art"><b>'+({J:"♞",Q:"♛",K:"♚"}[r])+'</b><small>'+({J:"VALET",Q:"DAME",K:"ROI"}[r])+'</small></span>':'<span class="pip-art">'+(r==="A"?'<b class="ace-pip">'+sy+'</b>':Array.from({length:Math.max(1,Math.min(10,RANKS.indexOf(r)+1))},()=>'<i>'+sy+'</i>').join(""))+'</span>')+'<span class="card-corner bottom"><b>'+r+'</b><i>'+sy+'</i></span>'}
-function beatsEntry(a,b,led,trump,high){const joker=x=>x.card==="JR"||x.card==="JB";const highJ=x=>joker(x)&&["highest_trump","highest_suit","beat"].includes(x.call?.type);if(highJ(a))return true;if(highJ(b))return false;const declared=x=>x.call?.type==="lowest_trump"?trump:x.call?.type==="lowest_suit"?x.call.suit:x.call?.type==="highest_trump"?trump:x.call?.type==="highest_suit"?x.call.suit:null;const sa=joker(a)?declared(a):suit(a.card),sb=joker(b)?declared(b):suit(b.card);const ra=joker(a)?-1:rank(a.card),rb=joker(b)?-1:rank(b.card);if(sa===sb)return ra>rb;if(sa===trump&&sb!==trump)return true;if(sb===trump&&sa!==trump)return false;return sa===led&&sb!==led}
+function beatsEntry(a,b,led,trump,high){const joker=x=>x.card==="JR"||x.card==="JB";if(joker(a)&&joker(b))return true;const type=x=>joker(x)?x.call?.type:null;if(joker(a)&&type(a)==="beat")return true;if(joker(b)&&type(b)==="beat")return false;const declared=x=>type(x)==="highest_trump"||type(x)==="lowest_trump"?trump:type(x)==="highest_suit"||type(x)==="lowest_suit"?x.call.suit:null;const sa=joker(a)?declared(a):suit(a.card),sb=joker(b)?declared(b):suit(b.card);const ra=joker(a)?(type(a)==="highest_trump"||type(a)==="highest_suit"?RANKS.length:-1):rank(a.card),rb=joker(b)?(type(b)==="highest_trump"||type(b)==="highest_suit"?RANKS.length:-1):rank(b.card);if(sa===sb)return ra>rb;if(sa===trump&&sb!==trump)return true;if(sb===trump&&sa!==trump)return false;return sa===led&&sb!==led}
 function entrySuit(x,trump){if(x.card!=="JR"&&x.card!=="JB")return suit(x.card);if(x.call?.type==="highest_trump"||x.call?.type==="lowest_trump")return trump;if(x.call?.type==="highest_suit"||x.call?.type==="lowest_suit")return x.call.suit;return null}
 function calculateRoundScores(s){if(s.mode===4){return s.players.map((_,i)=>{const total=s.obligationTricks?.[i]||0;return total===10?2000:total<10?-1000:total*100})}if(s.mode===6||s.mode===7)return s.players.map((_,i)=>(s.tricks[i]||0)>0?(s.tricks[i]||0)*100:-500);const rate=({0:100,1:100,2:200,3:300,5:1000,8:600})[s.mode];if(rate===undefined)return [0,0,0,0];return s.players.map((_,i)=>{const bid=s.bids[i];if(bid===null||bid===undefined)return 0;const actual=s.tricks[i]||0;const mult=s.blindBids?.[i]?2:1;if(actual===bid)return bid*rate*mult;if(actual<bid)return -bid*rate*mult;return 0;});} function freshState(){return {players:Array.from({length:4},(_,seat)=>({seat,name:"",ready:false,online:false})),mode:0,jokerHigh:"JR",round:0,phase:"lobby",dealer:3,turn:0,trump:null,cards:9,controlGame:false,controlMode:null,controlDealer:null,controlLastPlace:null,hands:[[],[],[],[]],bids:[null,null,null,null],blindBids:[false,false,false,false],openedHands:[false,false,false,false],passStreak:[0,0,0,0],roundGames:0,roundScores:[0,0,0,0],roundTricks:[0,0,0,0],obligationGames:0,obligationTricks:[0,0,0,0],tricks:[0,0,0,0],trick:[],trickPiles:[],winner:null,results:[]}}
 function broadcast(){if(!host||!roomState)return;if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"state",state:roomState}));render()}
@@ -503,5 +529,6 @@ $("chatSend").onclick=submitChat;$("chatInput").addEventListener("keydown",e=>{i
 $("stickerRow").addEventListener("click",e=>{const b=e.target.closest("[data-sticker]");if(b)sendChat("",b.dataset.sticker)});
 $("copyBtn").onclick=()=>navigator.clipboard?.writeText(roomCode).then(()=>say("Код комнаты скопирован."));
 $("leaveBtn").onclick=()=>{try{socket?.close()}catch{}location.reload()};
-window.sendHost=sendHost;
+$("gameSeats").addEventListener("click",e=>{const btn=e.target.closest("button.seat-card.playable");if(!btn||!$("gameSeats").contains(btn))return;const card=btn.dataset.card;if(!card)return;if(card==="JR"||card==="JB")chooseJoker(card);else playCard(card)});
+ window.sendHost=sendHost;
 </script></body></html>
