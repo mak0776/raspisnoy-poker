@@ -614,6 +614,7 @@ button:focus-visible,.seat-card:focus-visible{outline:3px solid #ffe6a1;outline-
 const MODES=["9-ки","Бескозырка","Тёмная","Процент (4 карты)","Обязон","1000","Золото","Серебро","Процент (6 карт)"];
 const SUITS=["S","H","D","C"], SYMBOL={S:"♠",H:"♥",D:"♦",C:"♣"}, RANKS=["6","7","8","9","10","J","Q","K","A"];
 const REALTIME_URL="wss://raspisnoy-poker-realtime.makoev0776.workers.dev";
+const REALTIME_HTTP_URL=REALTIME_URL.replace(/^wss:/,"https:");
 let socket=null,host=false,mySeat=-1,roomCode="",name="",roomState=null,pendingJoker=null,chatMessages=[],chatUnread=0,chatOpened=false,botTimer=null,botBusy=false,botScheduledKey="";
 const $=id=>document.getElementById(id);
 MODES.forEach((m,i)=>{const o=document.createElement("option");o.value=i;o.textContent=m;$("modeSelect").append(o)});
@@ -862,7 +863,7 @@ function handleServerMessage(data){
 async function checkRealtime(role){
  let health;
  try{
-  const response=await fetch(REALTIME_URL+"/health",{cache:"no-store"});
+  const response=await fetch(REALTIME_HTTP_URL+"/health",{cache:"no-store"});
   if(!response.ok)throw new Error("сервер ответил HTTP "+response.status);
   health=await response.json();
  }catch(e){throw new Error("Сервер игровых комнат недоступен: "+(e?.message||"ошибка сети"));}
@@ -870,7 +871,7 @@ async function checkRealtime(role){
  if(role==="join"){
   let response,data;
   try{
-   response=await fetch(REALTIME_URL+"/check/"+roomCode,{cache:"no-store"});
+   response=await fetch(REALTIME_HTTP_URL+"/check/"+roomCode,{cache:"no-store"});
    if(!response.ok)throw new Error("HTTP "+response.status);
    data=await response.json();
   }catch(e){throw new Error("Не удалось проверить комнату: "+(e?.message||"ошибка сети"));}
