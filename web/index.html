@@ -656,10 +656,16 @@ function botEstimate(hand,trump,blind){
 }
 function botChooseBid(seat){
  const s=roomState,hand=s.hands[seat]||[],blind=s.mode===2||!s.openedHands?.[seat];
- let bid=botEstimate(hand,s.trump,blind);
- if((s.passStreak?.[seat]||0)>=3&&bid===0)bid=1;
- const made=s.bids.filter(x=>x!==null).length,sum=s.bids.reduce((a,x)=>a+(x===null?0:x),0);
- if(made===3&&sum+bid===s.cards){const options=Array.from({length:s.cards+1},(_,i)=>i).filter(n=>n!==s.cards-sum);bid=options.sort((a,b)=>Math.abs(a-bid)-Math.abs(b-bid))[0]??0;}
+ const estimate=botEstimate(hand,s.trump,blind);
+ const made=s.bids.filter(x=>x!==null).length;
+ const sum=s.bids.reduce((a,x)=>a+(x===null?0:x),0);
+ const mustBid=(s.passStreak?.[seat]||0)>=3;
+ const forbidden=made===3?s.cards-sum:-1;
+ const options=Array.from({length:s.cards+1},(_,i)=>i)
+  .filter(n=>(!mustBid||n>0)&&n!==forbidden);
+ const bid=options.length
+  ?options.sort((a,b)=>Math.abs(a-estimate)-Math.abs(b-estimate))[0]
+  :(mustBid?1:0);
  return {type:"bid",value:bid,blind};
 }
 function botChooseCard(seat){
