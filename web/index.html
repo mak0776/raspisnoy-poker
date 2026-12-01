@@ -671,19 +671,19 @@ function botChooseCard(seat){
   let winning=false,low=botStrength(card,s.trump);
   if(current.length){const leadEntry=current.find(x=>x.card!=="JR"&&x.card!=="JB")||current[0];const led=entrySuit(leadEntry,s.trump);let best=current[0];for(const x of current.slice(1))if(beatsEntry(x,best,led,s.trump,s.jokerHigh))best=x;winning=beatsEntry(entry,best,led,s.trump,s.jokerHigh);if(!winning&&beatsEntry(best,entry,led,s.trump,s.jokerHigh))winning=false;}
   // Prefer a cheap card when already likely winning; spend strength only when needed.
-  const value=winning?low*.16:low+(current.length?2:0);
+  const value=current.length?(winning?low*.16:low+2):(low>=8?-low*.8:low*.35);
   return {card,value,winning};
  }).sort((a,b)=>a.value-b.value);
  let chosen=scored[0].card;
  if(chosen==="JR"||chosen==="JB"){
-  if(current.length)return {card:chosen,call:{type:"discard"}};
+  if(current.length)const leadEntry=current.find(x=>x.card!=="JR"&&x.card!=="JB")||current[0];const led=entrySuit(leadEntry,s.trump);let best=current[0];for(const x of current.slice(1))if(beatsEntry(x,best,led,s.trump,s.jokerHigh))best=x;return {card:chosen,call:best.seat!==seat?{type:"beat"}:{type:"discard"}};
   return {card:chosen,call:s.trump?{type:"highest_trump"}:{type:"highest_suit",suit:SUITS.slice().sort((a,b)=>hand.filter(c=>suit(c)===b).length-hand.filter(c=>suit(c)===a).length)[0]}};
  }
  return {card:chosen,call:null};
 }
 function runBotTurn(seat){
  const s=roomState;if(!s||!s.players[seat]?.bot)return;
- if(s.phase==="dark_choice"&&s.turn===seat){const counts=Object.fromEntries(SUITS.map(x=>[x,(s.hands[seat]||[]).filter(c=>suit(c)===x).length]));const choice=SUITS.sort((a,b)=>counts[b]-counts[a])[0];handleAction(seat,{type:"dark_trump",suit:counts[choice]>=2?choice:null});return;}
+ if(s.phase==="dark_choice"&&s.turn===seat){const counts=Object.fromEntries(SUITS.map(x=>[x,(s.hands[seat]||[]).filter(c=>suit(c)===x).length]));const choice=[...SUITS].sort((a,b)=>counts[b]-counts[a])[0];handleAction(seat,{type:"dark_trump",suit:counts[choice]>=2?choice:null});return;}
  if(s.phase==="bidding"&&s.turn===seat){handleAction(seat,botChooseBid(seat));return;}
  if(s.phase==="playing"&&s.turn===seat){const move=botChooseCard(seat);if(move)handleAction(seat,{type:"play",...move});}
 }
