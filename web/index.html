@@ -864,9 +864,22 @@ function handleServerMessage(data){
  if(data.type==="error"){msg(data.message||"Ошибка сервера.");}
 }
 async function checkRealtime(role){
- // Room admission is checked atomically by the Durable Object during WebSocket
- // upgrade. Do not block either host or guest on a separate HTTP/CORS preflight.
- return true;
+ // Check that the realtime Worker is reachable before opening the room socket.
+ const controller=new AbortController();
+ const timer=setTimeout(()=>controller.abort(),7000);
+ try{
+  const response=await fetch(REALTIME_HTTP_URL+"/health?ts="+Date.now(),{
+   method:"GET",cache:"no-store",signal:controller.signal
+  });
+  if(!response.ok)throw new Error("Сервер отвечает с ошибкой HTTP "+response.status+".");
+  const data=await response.json();
+  if(!data?.ok)throw new Error("Сервер комнат запущен, но проверка доступности не пройдена.");
+  return true;
+ }catch(e){
+  if(e?.name==="AbortError")throw new Error("Сервер комнат не ответил на проверку за 7 секунд.");
+  if(e instanceof TypeError)throw new Error("Не удалось достучаться до сервера комнат по HTTPS. Возможно, сервер недоступен или соединение блокирует сеть.");
+  throw e;
+ }finally{clearTimeout(timer);}
 }
 function openRealtime(role){
  return new Promise((resolve,reject)=>{
@@ -876,7 +889,7 @@ function openRealtime(role){
    if(settled)return;settled=true;clearTimeout(timer);
    if(error)reject(error);else resolve();
   };
-  const timer=setTimeout(()=>{if(!settled){try{socket?.close()}catch{}finish(new Error("Сервер не подтвердил создание комнаты за 15 секунд."));}},15000);
+  const timer=setTimeout(()=>{if(!settled){const state=socket?.readyState;try{socket?.close()}catch{}finish(new Error("WebSocket не открылся за 15 секунд (состояние: "+({0:"подключается",1:"подключён",2:"закрывается",3:"закрыт"}[state]||"неизвестно")+"). HTTPS-проверка сервера при этом прошла."));}},15000);
   try{
    const url=new URL(REALTIME_URL+"/room/"+roomCode);
    url.searchParams.set("role",role);url.searchParams.set("name",name);
