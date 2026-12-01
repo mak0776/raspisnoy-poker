@@ -861,26 +861,9 @@ function handleServerMessage(data){
  if(data.type==="error"){msg(data.message||"Ошибка сервера.");}
 }
 async function checkRealtime(role){
- // Host creation does not need an HTTP preflight: connect directly over WebSocket.
- // This avoids browser CORS/fetch failures blocking room creation.
- if(role==="host")return;
- let health;
- try{
-  const response=await fetch(REALTIME_HTTP_URL+"/health",{cache:"no-store"});
-  if(!response.ok)throw new Error("сервер ответил HTTP "+response.status);
-  health=await response.json();
- }catch(e){throw new Error("Сервер игровых комнат недоступен: "+(e?.message||"ошибка сети"));}
- if(!health?.ok)throw new Error("Сервер игровых комнат не подтвердил готовность.");
- if(role==="join"){
-  let response,data;
-  try{
-   response=await fetch(REALTIME_HTTP_URL+"/check/"+roomCode,{cache:"no-store"});
-   if(!response.ok)throw new Error("HTTP "+response.status);
-   data=await response.json();
-  }catch(e){throw new Error("Не удалось проверить комнату: "+(e?.message||"ошибка сети"));}
-  if(!data.ok)throw new Error(data.reason||"Комната недоступна.");
-  if(!data.freeSeats)throw new Error("В комнате нет свободных мест.");
- }
+ // Room admission is checked atomically by the Durable Object during WebSocket
+ // upgrade. Do not block either host or guest on a separate HTTP/CORS preflight.
+ return true;
 }
 function openRealtime(role){
  return new Promise((resolve,reject)=>{
@@ -909,7 +892,7 @@ function openRealtime(role){
    };
    socket.onerror=()=>{if(!settled)finish(new Error("Не удалось подключиться к серверу комнат. Проверьте доступность сервера."));};
    socket.onclose=e=>{
-    if(!settled)finish(new Error(e?.reason||"Сервер не подтвердил подключение. Попробуйте создать комнату ещё раз."));
+    if(!settled)finish(new Error("WebSocket закрыт (код "+(e?.code??"неизвестен")+")"+(e?.reason?": "+e.reason:". Сервер отклонил соединение.")));
     else if(roomState&&opened)msg("Соединение с сервером потеряно. Обновите страницу для повторной попытки.");
    };
   }catch(e){finish(e)}
