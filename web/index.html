@@ -861,6 +861,9 @@ function handleServerMessage(data){
  if(data.type==="error"){msg(data.message||"Ошибка сервера.");}
 }
 async function checkRealtime(role){
+ // Host creation does not need an HTTP preflight: connect directly over WebSocket.
+ // This avoids browser CORS/fetch failures blocking room creation.
+ if(role==="host")return;
  let health;
  try{
   const response=await fetch(REALTIME_HTTP_URL+"/health",{cache:"no-store"});
