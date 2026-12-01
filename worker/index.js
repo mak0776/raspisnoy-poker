@@ -73,6 +73,8 @@ export class GameRoom extends DurableObject {
     server.serializeAttachment({ role, seat, name });
     reply(server, { type: "connected", role, seat, code: url.pathname.split("/").pop() });
 
+    const chat = await this.ctx.storage.get("chat") || [];
+    reply(server, { type: "chat_history", messages: chat });
     if (role === "host") {
       const state = await this.ctx.storage.get("state");
       if (state) reply(server, { type: "restore_state", state });
@@ -100,6 +102,20 @@ export class GameRoom extends DurableObject {
       data = JSON.parse(message);
     } catch { return; }
 
+    if (data.type === "chat_send") {
+      const text = typeof data.text === "string" ? data.text.slice(0, 220).trim() : "";
+      const allowedStickers = ["😂","🤣","🤡","🙈","🐒","🃏","🥳","💩"];
+      const sticker = typeof data.sticker === "string" && allowedStickers.includes(data.sticker) ? data.sticker : "";
+      if (!text && !sticker) return;
+      const chat = await this.ctx.storage.get("chat") || [];
+      const message = { id: crypto.randomUUID(), seat: attachment.seat, name: attachment.name || "Игрок", text, sticker, time: Date.now() };
+      chat.push(message);
+      while (chat.length > 100) chat.shift();
+      await this.ctx.storage.put("chat", chat);
+      const targets = [...this.ctx.getWebSockets("host"), ...this.ctx.getWebSockets("player")];
+      for (const target of targets) if (target !== ws) reply(target, { type: "chat_message", message });
+      return;
+    }
     if (attachment.role === "host") {
       if (data.type === "state" && data.state) {
         await this.ctx.storage.put("state", data.state);
