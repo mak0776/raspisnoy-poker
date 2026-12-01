@@ -9,7 +9,7 @@
 <div class="panel" id="lobby"><div class="topline"><h2 class="section-title">Настройки партии</h2><span class="pill" id="connectionState">Соединение</span></div><div class="row"><div class="grow"><label class="muted">Режим следующего раунда</label><select id="modeSelect" style="width:100%"></select></div><div class="grow"><label class="muted">Какой джокер старше</label><select id="jokerSelect" style="width:100%"><option value="JR">Красный джокер</option><option value="JB">Чёрный джокер</option></select></div></div><div class="actions" style="margin-top:12px"><button id="readyBtn" class="secondary">Готов</button><button id="startBtn">Начать раздачу</button></div></div>
 <div class="panel hidden" id="game"><div class="topline"><div><div class="section-title" id="roundTitle">Раунд</div><div class="muted" id="trumpInfo"></div></div><span class="pill" id="phaseInfo"></span></div><div class="seats" id="gameSeats"></div><h3 class="section-title">Текущая взятка</h3><div class="tablecards" id="trickArea">Пока никто не ходил</div><div id="bidArea" class="hidden"><h3 class="section-title">Ваш заказ</h3><div class="actions" id="bidButtons"></div></div><div id="handArea"><h3 class="section-title">Ваши карты</h3><div class="cards" id="hand"></div></div><div id="scoreArea" class="hidden"><h3 class="section-title">Записать очки за раунд</h3><div class="scoregrid" id="scoreInputs"></div><button id="saveScores" style="margin-top:10px">Сохранить результат</button></div><div class="actions"><button id="nextRound" class="hidden">Следующий раунд</button></div></div>
 <div class="panel"><h3 class="section-title">История и очки</h3><div id="scoreboard" class="muted">Партия ещё не началась.</div><div class="log" id="log"></div></div></section><div class="foot">Бесплатная тестовая версия. Для связи игроков используется WebRTC и публичный сервер сигнализации PeerJS.</div></main>
-<script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
 const MODES=["9-ки","Бескозырка","Тёмная","Процент","Обязон","1000","Золото","Серебро","Процент на 6 карт"];
 const SUITS=["S","H","D","C"], SYMBOL={S:"♠",H:"♥",D:"♦",C:"♣"}, RANKS=["6","7","8","9","10","J","Q","K","A"];
@@ -54,7 +54,7 @@ $("scoreArea").classList.toggle("hidden",s.phase!=="round_end"||me!==0);$("nextR
 }
 $("scoreboard").innerHTML=roomState.results.length?roomState.results.map(r=>'<div>Раунд '+r.round+' · '+esc(r.mode)+': '+r.scores.map((v,i)=>esc(r.names[i])+': '+v).join(" | ")+'</div>').join(""):"Пока нет записанных результатов";
 }
-async function makePeer(id){return new Promise((resolve,reject)=>{peer=new Peer(id,{debug:0});peer.on("open",resolve);peer.on("error",reject)})}
+async function makePeer(id){return new Promise((resolve,reject)=>{if(typeof window.Peer!=="function"){reject(new Error("Библиотека связи PeerJS не загрузилась. Обновите страницу или проверьте доступ к CDN."));return;}peer=new Peer(id,{debug:0});peer.on("open",resolve);peer.on("error",reject)})}
 function showRoom(){ $("home").classList.add("hidden");$("room").classList.remove("hidden")}
 $("createBtn").onclick=async()=>{
  name=$("playerName").value.trim();
@@ -86,7 +86,7 @@ $("createBtn").onclick=async()=>{
   });
   render();
  }catch(e){
-  msg("Не удалось открыть комнату. Попробуйте ещё раз.");
+  msg("Не удалось открыть комнату: "+(e?.message||"ошибка соединения"));
   $("createBtn").disabled=false;host=false;
  }
 };
@@ -105,7 +105,7 @@ $("joinBtn").onclick=async()=>{
   });
   hostConn.on("error",()=>msg("Не удалось подключиться к комнате."));
   hostConn.on("close",()=>msg("Связь с ведущим потеряна."));
- }catch(e){msg("Не удалось подключиться. Проверьте код и попробуйте снова.");}
+ }catch(e){msg("Не удалось подключиться: "+(e?.message||"ошибка соединения"));}
  $("joinBtn").disabled=false;
 };
 $("readyBtn").onclick=()=>sendHost({type:"ready",value:!roomState.players[mySeat].ready});
