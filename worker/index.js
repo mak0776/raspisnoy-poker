@@ -109,7 +109,7 @@ export class GameRoom extends DurableObject {
       const seat = assignedSeat;
       this.ctx.acceptWebSocket(server, [role === "host" ? "host" : "player"]);
       server.serializeAttachment({ role, seat, name });
-      reply(server, { type: "connected", role, seat });
+      // The client confirms the WebSocket is open with a hello message.
       return { client, server, seat };
       });
     } catch (error) {
