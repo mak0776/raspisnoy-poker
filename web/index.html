@@ -384,6 +384,130 @@ button:focus-visible,.seat-card:focus-visible{outline:3px solid #ffe6a1;outline-
  .felt-table .seat-card.playable{z-index:45}
 }
 
+
+/* Clean table surface + refined illustrated cards */
+.felt-table .tablecards,
+#trickArea.tablecards{
+  background:transparent!important;
+  background-image:none!important;
+  border:0!important;
+  outline:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  padding:0!important;
+  min-height:0!important;
+  overflow:visible!important;
+  gap:0!important;
+}
+.felt-table .section-title{background:transparent!important;border:0!important;box-shadow:none!important}
+.felt-table .seat{
+  background:transparent!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+}
+.felt-table .seat.me,.felt-table .seat.active-turn{
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+}
+.felt-table .seat.me:after{color:#f3d58f;text-shadow:0 1px 5px #00170c}
+.felt-table .seat:before{
+  box-shadow:0 2px 8px #00170c99;
+  border:2px solid #f0d89e;
+}
+#handArea{
+  background:transparent!important;
+  border:0!important;
+  box-shadow:none!important;
+  padding:12px 0 4px!important;
+}
+.seat-hand{filter:none!important}
+.seat-card,.playcard,.card{
+  background:linear-gradient(135deg,#fffefa 0%,#f8f3e8 48%,#e9dfca 100%)!important;
+  border:1px solid #bca879!important;
+  outline:1px solid #fff9e9!important;
+  outline-offset:-4px;
+  color:#18251d!important;
+  box-shadow:0 5px 12px #00150c77, inset 0 0 0 1px #fff!important;
+  overflow:hidden;
+}
+.seat-card.red,.playcard.red,.card.red{color:#bd2938!important}
+.seat-card.joker,.playcard.joker,.card.joker{
+  background:linear-gradient(135deg,#fff4d6,#e8c879 52%,#fff0c9)!important;
+  border:1px solid #a87b31!important;
+  color:#744a18!important;
+}
+.seat-card{width:54px!important;flex-basis:54px!important;height:80px!important;border-radius:8px!important;padding:5px!important}
+.seat-card.playable{box-shadow:0 0 0 2px #f4d58c,0 8px 17px #000b!important}
+.seat-card .card-corner{font-family:Georgia,serif;font-weight:900;font-size:12px;line-height:.95}
+.seat-card .card-corner i{font-size:11px}
+.seat-card .pip-art{inset:19px 5px!important}
+.seat-card .pip-art i{font-size:13px!important;text-shadow:0 1px #fff}
+.seat-card .pip-art .ace-pip{font-size:31px!important}
+.seat-card .face-art{
+  inset:18px 5px!important;
+  border:3px double #b58b45!important;
+  border-radius:5px!important;
+  background:repeating-linear-gradient(45deg,#f9f0d9,#f9f0d9 4px,#ead9b4 4px,#ead9b4 7px)!important;
+  box-shadow:inset 0 0 0 2px #fff8,0 1px 3px #8a642c55;
+}
+.seat-card .face-art:before,.playcard .face-art:before,.card .face-art:before{
+  content:"❧";
+  position:absolute;top:2px;left:3px;
+  font:17px Georgia,serif;color:#b38a4a;opacity:.8;
+}
+.seat-card .face-art:after,.playcard .face-art:after,.card .face-art:after{
+  content:"❧";
+  position:absolute;bottom:2px;right:3px;
+  font:17px Georgia,serif;color:#b38a4a;opacity:.8;transform:rotate(180deg)
+}
+.seat-card .face-art b{font-size:30px!important;text-shadow:1px 1px #fff,0 1px #8b6935}
+.seat-card .face-art small{font-size:6px!important;letter-spacing:.16em}
+.seat-card .face-joker,.playcard .face-joker,.card .face-joker{
+  inset:10px 4px!important;
+  border:3px double #a77a31!important;
+  background:repeating-linear-gradient(45deg,#fff4d7,#fff4d7 5px,#e9d29d 5px,#e9d29d 9px)!important;
+  box-shadow:inset 0 0 0 2px #fff8;
+}
+.seat-card .face-joker b{font-size:22px!important;text-shadow:0 1px #fff}
+.playcard{
+  width:78px!important;height:112px!important;min-width:78px!important;min-height:112px!important;
+  border-radius:9px!important;padding:7px!important;
+}
+.playcard .card-corner{font-size:14px!important}
+.playcard .pip-art{inset:22px 6px!important}
+.playcard .pip-art i{font-size:15px!important}
+.playcard .pip-art .ace-pip{font-size:38px!important}
+.playcard .face-art{inset:21px 6px!important}
+.playcard .face-art b{font-size:38px!important}
+.playcard .face-art small{font-size:7px!important}
+.playcard em{position:relative;z-index:2;background:#fff9;border-radius:3px;padding:1px 2px}
+.playcard small{position:relative;z-index:2;font-size:9px!important;color:#806a43!important}
+.card{border-radius:10px!important}
+.back-card{
+  background:repeating-linear-gradient(45deg,#143b2b,#143b2b 4px,#245a40 4px,#245a40 7px)!important;
+  border:2px solid #d6b66e!important;
+  box-shadow:inset 0 0 0 2px #09291c,0 4px 9px #0008!important;
+}
+@media(max-width:760px){
+ .seat-card{width:44px!important;flex-basis:44px!important;height:66px!important;padding:4px!important}
+ .seat-card .card-corner{font-size:10px!important}
+ .seat-card .card-corner i{font-size:9px!important}
+ .seat-card .pip-art{inset:16px 3px!important}
+ .seat-card .pip-art i{font-size:10px!important}
+ .seat-card .pip-art .ace-pip{font-size:24px!important}
+ .seat-card .face-art{inset:15px 3px!important}
+ .seat-card .face-art b{font-size:24px!important}
+ .playcard{width:54px!important;height:78px!important;min-width:54px!important;min-height:78px!important;padding:4px!important}
+ .playcard .card-corner{font-size:10px!important}
+ .playcard .card-corner i{font-size:8px!important}
+ .playcard .pip-art{inset:17px 3px!important}
+ .playcard .pip-art i{font-size:9px!important}
+ .playcard .pip-art .ace-pip{font-size:24px!important}
+ .playcard .face-art{inset:16px 3px!important}
+ .playcard .face-art b{font-size:25px!important}
+}
 </style></head><body><main class="wrap"><header class="brand"><h1>♠ РАСПИСНОЙ ПОКЕР ♣</h1><p>Четыре игрока · одна комната · общая игра</p></header>
 <section id="home" class="panel"><h2 class="section-title">Начать игру</h2><label class="muted">Ваше имя</label><div class="row"><input id="playerName" class="grow" maxlength="18" placeholder="Введите имя"><button id="createBtn">Создать комнату</button></div><div style="height:14px"></div><label class="muted">Код комнаты</label><div class="row"><input id="roomCodeInput" class="grow" maxlength="6" placeholder="6 символов" autocapitalize="characters"><button id="joinBtn" class="secondary">Войти</button></div><div id="homeMsg" class="status hidden"></div></section>
 <section id="room" class="hidden"><div class="panel"><div class="topline"><div><div class="muted">Комната</div><div style="font-size:28px;color:var(--gold);font-weight:850;letter-spacing:.12em" id="roomCode"></div></div><div class="actions"><button id="copyBtn" class="secondary">Скопировать код</button><button id="leaveBtn" class="danger">Выйти</button></div></div><p class="muted" id="roomHint">Отправьте код трём друзьям.</p><div class="seats" id="seats"></div></div>
