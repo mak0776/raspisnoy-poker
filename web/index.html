@@ -867,7 +867,7 @@ $("joinBtn").onclick=async()=>{
  }catch(e){msg("Не удалось подключиться: "+(e?.message||"ошибка соединения"));try{socket?.close()}catch{}}
  $("joinBtn").disabled=false;$("joinBtn").textContent="Войти";
 };
-$("readyBtn").onclick=()=>sendHost({type:"ready",value:!roomState.players[mySeat].ready});$("addBotBtn").onclick=()=>sendHost({type:"add_bot"});$("removeBotBtn").onclick=()=>sendHost({type:"remove_bot"});
+$("readyBtn").onclick=()=>{if(!roomState)return;const seat=Number.isInteger(roomState.mySeat)?roomState.mySeat:mySeat;const player=roomState.players?.[seat];if(!Number.isInteger(seat)||seat<0||seat>3||!player?.name){msg("Не удалось определить ваше место за столом. Переподключитесь к комнате.");return;}sendHost({type:"ready",value:!player.ready});};$("addBotBtn").onclick=()=>sendHost({type:"add_bot"});$("removeBotBtn").onclick=()=>sendHost({type:"remove_bot"});
 $("startBtn").onclick=()=>sendHost({type:"start"});
 $("controlStart").onclick=()=>sendHost({type:"control_choose",mode:$("controlModeSelect").value,dealer:$("controlDealerSelect").value});$("modeSelect").onchange=()=>sendHost({type:"mode",value:$("modeSelect").value,joker:$("jokerSelect").value});
 $("jokerSelect").onchange=()=>sendHost({type:"mode",value:$("modeSelect").value,joker:$("jokerSelect").value});
