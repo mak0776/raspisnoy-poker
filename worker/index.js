@@ -59,6 +59,9 @@ export class GameRoom extends DurableObject {
           .map((ws) => ws.deserializeAttachment()?.seat)
           .filter((seat) => Number.isInteger(seat) && seat >= 1 && seat <= 3)
       );
+      for (let candidate = 1; candidate <= 3; candidate++) {
+        if (meta.players?.[candidate]?.bot) occupied.add(candidate);
+      }
       const seat = [1, 2, 3].find((candidate) => !occupied.has(candidate));
       if (seat === undefined) return new Response("Room is full", { status: 409 });
       assignedSeat = seat;
@@ -120,6 +123,12 @@ export class GameRoom extends DurableObject {
       if (data.type === "state" && data.state) {
         await this.ctx.storage.put("state", data.state);
         const meta = await this.ctx.storage.get("meta");
+        if (meta && Array.isArray(data.state.players)) {
+          meta.players = data.state.players.map((p, seat) => ({
+            seat, name: p?.name || "", online: !!p?.online, bot: !!p?.bot
+          }));
+          await this.ctx.storage.put("meta", meta);
+        }
         for (const socket of this.ctx.getWebSockets("player")) {
           const info = socket.deserializeAttachment() || {};
           if (Number.isInteger(info.seat)) reply(socket, { type: "view", view: this.viewFor(data.state, info.seat) });
