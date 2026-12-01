@@ -693,7 +693,7 @@ function botStrength(card,trump){if(card==="JR"||card==="JB")return 14;const r=r
 function botEstimate(hand,trump,blind){
  let estimate=0;
  for(const c of hand){const r=rank(c),su=suit(c);if(c==="JR"||c==="JB")estimate+=.92;else if(r===8)estimate+=su===trump?.98:.78;else if(r===7)estimate+=su===trump?.72:.48;else if(r===6)estimate+=su===trump?.48:.23;else if(r===5)estimate+=su===trump?.32:.12;else if(su===trump&&r>=4)estimate+=.18;}
- return Math.max(0,Math.min(s.cards,Math.round(estimate+(blind?-.15:0))));
+ return Math.max(0,Math.min(hand.length,Math.round(estimate+(blind?-.15:0))));
 }
 function botChooseBid(seat){
  const s=roomState,hand=s.hands[seat]||[],blind=s.mode===2||!s.openedHands?.[seat];
