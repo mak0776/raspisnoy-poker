@@ -782,7 +782,7 @@ function broadcast(){
  if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"state",state:roomState}));
  render();scheduleBotTurn();
 }
-function sendHost(action){if(host){handleAction(mySeat,action)}else if(socket?.readyState===WebSocket.OPEN){socket.send(JSON.stringify({type:"action",action,seat:mySeat}))}else{msg("Нет связи с ведущим. Переподключитесь к комнате.");}}
+function sendHost(action){const seat=Number.isInteger(roomState?.mySeat)?roomState.mySeat:mySeat;if(!Number.isInteger(seat)||seat<0||seat>3){msg("Не удалось определить ваше место за столом. Переподключитесь к комнате.");return;}if(host){handleAction(seat,action)}else if(socket?.readyState===WebSocket.OPEN){socket.send(JSON.stringify({type:"action",action,seat}))}else{msg("Нет связи с ведущим. Переподключитесь к комнате.");}}
 function handleAction(seat,a){if(!host||!roomState)return;const s=roomState,p=s.players[seat];if(!p)return;
 if(a.type==="reaction"){const target=Number(a.target),kind=a.kind;if(!Number.isInteger(target)||target<0||target>3||target===seat||!["tomato","egg","slap","hookah"].includes(kind)||!s.players[target]?.name)return;const event={type:"table_reaction",from:seat,to:target,kind,id:crypto.randomUUID(),expiresAt:kind==="hookah"?Date.now()+300000:0};if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"host_message",message:event}));playTableReaction(event);setHookahGift(event);return;}
 if(a.type==="ready"){if(p.bot)return;p.ready=a.value;broadcast();return}
