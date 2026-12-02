@@ -673,6 +673,8 @@ async function refreshPublicRooms(){
 $("refreshRooms").onclick=refreshPublicRooms;
 $("roomsList").addEventListener("click",e=>{const b=e.target.closest("[data-join-room]");if(!b)return;$("roomCodeInput").value=b.dataset.joinRoom;$("joinBtn").click()});
 refreshPublicRooms();setInterval(()=>{if($("room")?.classList.contains("hidden"))refreshPublicRooms()},5000);
+// Keep the public room directory fresh even while the host is idle.
+setInterval(()=>{if(host&&roomState&&socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"heartbeat"}))},30000);
 function renderChat(){const box=$("chatMessages");if(!box)return;box.innerHTML=chatMessages.map(m=>'<div class="chat-bubble '+(m.seat===mySeat?'mine':'')+'"><div class="chat-author">'+(String(m.avatar||"").startsWith("data:image/")?'<img class="chat-avatar-photo" src="'+m.avatar+'" alt="">':esc(m.avatar||"😀"))+" "+esc(m.name||"Игрок")+'</div>'+(m.audio?'<audio controls preload="none" src="'+esc(m.audio)+'"></audio>':m.sticker?'<div class="chat-sticker">'+esc(m.sticker)+'</div>':'<div class="chat-text">'+esc(m.text||"")+'</div>')+'<div class="chat-time">'+new Date(m.time||Date.now()).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})+'</div></div>').join("");box.scrollTop=box.scrollHeight;$("chatUnread").classList.toggle("hidden",chatOpened||chatUnread===0)}
 function sendChat(text,sticker){if(!socket||socket.readyState!==WebSocket.OPEN)return;const m={type:"chat_send",text:text||"",sticker:sticker||"",seat:mySeat};socket.send(JSON.stringify(m));chatMessages.push({...m,name,avatar:profile.photo||profile.avatar,time:Date.now()});if(chatMessages.length>100)chatMessages.shift();if(!chatOpened)chatUnread++;renderChat()}
 function renderLedger(){
