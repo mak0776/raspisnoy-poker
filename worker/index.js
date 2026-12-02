@@ -222,6 +222,10 @@ export class GameRoom extends DurableObject {
     reply(server, { type: "connected", role, seat });
     const chat = await this.ctx.storage.get("chat") || [];
     reply(server, { type: "chat_history", messages: chat });
+    const gifts = await this.ctx.storage.get("gifts") || {};
+    const activeGifts = Object.fromEntries(Object.entries(gifts).filter(([, gift]) => gift?.expiresAt > Date.now()));
+    await this.ctx.storage.put("gifts", activeGifts);
+    if (Object.keys(activeGifts).length) reply(server, { type: "gift_state", gifts: activeGifts });
     if (role === "host") {
       const state = await this.ctx.storage.get("state");
       if (state) reply(server, { type: "restore_state", state });
@@ -285,7 +289,15 @@ export class GameRoom extends DurableObject {
           if (Number.isInteger(info.seat)) reply(socket, { type: "view", view: this.viewFor(data.state, info.seat) });
         }
       } else if (data.type === "host_message") {
-        for (const socket of this.ctx.getWebSockets("player")) reply(socket, data.message);
+        const message = data.message;
+        if (message?.type === "table_reaction" && message.kind === "hookah" && Number.isInteger(message.to) && message.to >= 0 && message.to < 4) {
+          const gifts = await this.ctx.storage.get("gifts") || {};
+          const gift = { from: Number.isInteger(message.from) ? message.from : 0, to: message.to, kind: "hookah", expiresAt: Date.now() + 300000 };
+          gifts[message.to] = gift;
+          await this.ctx.storage.put("gifts", gifts);
+          message.expiresAt = gift.expiresAt;
+        }
+        for (const socket of this.ctx.getWebSockets("player")) reply(socket, message);
       }
     } else if (attachment.role === "join" && data.type === "action") {
       const host = this.ctx.getWebSockets("host")[0];
