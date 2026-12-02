@@ -180,6 +180,7 @@ export class GameRoom extends DurableObject {
       return Response.json(result, { headers: { "Cache-Control": "no-store" } });
     }
     const role = url.searchParams.get("role");
+    const takeover = url.searchParams.get("takeover") === "1";
     const name = (url.searchParams.get("name") || "").trim().slice(0, 18);
     const allowedAvatars = ["😀","😎","🤠","🥷","🦊","🐼","🐯","🐸","🐵","👑","🃏","🐺"];
     const requestedAvatar = url.searchParams.get("avatar") || "";
@@ -196,24 +197,37 @@ export class GameRoom extends DurableObject {
       let meta = await this.ctx.storage.get("meta");
       let assignedSeat = 0;
       if (role === "host") {
-        if (meta && this.ctx.getWebSockets("host").some((ws) => ws.readyState === WebSocket.OPEN)) {
-          throw new Error("В этой комнате уже есть ведущий.");
+        if (this.ctx.getWebSockets("host").some((ws) => ws.readyState === WebSocket.OPEN)) throw new Error("В этой комнате уже есть ведущий.");
+        if (takeover) {
+          if (!meta) throw new Error("Сохранённая комната не найдена.");
+          const state = await this.ctx.storage.get("state");
+          if (!state) throw new Error("Состояние партии ещё не сохранено.");
+          assignedSeat = (meta.players || []).findIndex((p) => p?.playerId === playerId);
+          if (assignedSeat < 0) throw new Error("Ваш профиль не найден среди игроков этой партии.");
+          meta.players[assignedSeat] = { ...meta.players[assignedSeat], seat: assignedSeat, name, avatar, playerId, online: true, bot: false };
+          meta.owner = name;
+          await this.ctx.storage.put("meta", meta);
+          for (const oldSocket of this.ctx.getWebSockets("player")) {
+            const oldInfo = oldSocket.deserializeAttachment() || {};
+            if (oldInfo.seat === assignedSeat) { try { oldSocket.serializeAttachment({ ...oldInfo, replaced: true }); oldSocket.close(4001, "Promoted to host"); } catch {} }
+          }
+        } else {
+          meta = {
+            players: Array.from({ length: 4 }, (_, seat) => ({
+              seat, name: seat === 0 ? name : "", avatar: seat === 0 ? avatar : "😀", playerId: seat === 0 ? playerId : "", online: seat === 0
+            })),
+            createdAt: meta?.createdAt || Date.now(), code: url.pathname.split("/").pop(), owner: name
+          };
+          await this.ctx.storage.put("meta", meta);
         }
-        meta = {
-          players: Array.from({ length: 4 }, (_, seat) => ({
-            seat, name: seat === 0 ? name : "", avatar: seat === 0 ? avatar : "😀", playerId: seat === 0 ? playerId : "", online: seat === 0
-          })),
-          createdAt: meta?.createdAt || Date.now(), code: url.pathname.split("/").pop(), owner: name
-        };
-        await this.ctx.storage.put("meta", meta);
       } else {
         const hosts = this.ctx.getWebSockets("host").filter((ws) => ws.readyState === WebSocket.OPEN);
-        if (!meta || !hosts.length) {
-          throw new Error("Комната не найдена или ведущий не в сети.");
+        if (!meta || (!hosts.length && !(meta.players || []).some((p) => p?.playerId === playerId))) {
+          throw new Error("Комната не найдена или ваш профиль не найден в сохранённой партии.");
         }
         const currentState = await this.ctx.storage.get("state");
-        const returningSeat = (meta.players || []).findIndex((p, i) => i > 0 && p?.playerId === playerId);
-        if (returningSeat > 0) {
+        const returningSeat = (meta.players || []).findIndex((p) => p?.playerId === playerId);
+        if (returningSeat >= 0) {
           assignedSeat = returningSeat;
           for (const oldSocket of this.ctx.getWebSockets("player")) {
             const oldInfo = oldSocket.deserializeAttachment() || {};
@@ -222,7 +236,7 @@ export class GameRoom extends DurableObject {
           meta.players[returningSeat] = { ...meta.players[returningSeat], seat: returningSeat, name, avatar, playerId, online: true, bot: false };
           await this.ctx.storage.put("meta", meta);
         } else {
-          if (currentState?.phase && currentState.phase !== "lobby") throw new Error("Игра уже началась. Войти во время партии может только игрок со своего сохранённого профиля.");
+          if (hosts.length && currentState?.phase && currentState.phase !== "lobby") throw new Error("Игра уже началась. Войти во время партии может только игрок со своего сохранённого профиля.");
           const occupied = new Set(
             this.ctx.getWebSockets("player")
               .filter((ws) => ws.readyState === WebSocket.OPEN)
@@ -268,12 +282,16 @@ export class GameRoom extends DurableObject {
     if (Object.keys(activeGifts).length) reply(server, { type: "gift_state", gifts: activeGifts });
     if (role === "host") {
       const state = await this.ctx.storage.get("state");
-      if (state) reply(server, { type: "restore_state", state });
+      if (state) reply(server, { type: "restore_state", state, seat });
     } else {
       const state = await this.ctx.storage.get("state");
       if (state) reply(server, { type: "view", view: this.viewFor(state, seat) });
       const host = this.ctx.getWebSockets("host")[0];
       if (host) reply(host, { type: (await this.ctx.storage.get("state"))?.phase && (await this.ctx.storage.get("state")).phase !== "lobby" ? "peer_reconnected" : "peer_joined", seat, name, avatar, playerId });
+      else {
+        const candidates = this.ctx.getWebSockets("player").filter((candidate) => candidate.readyState === WebSocket.OPEN).sort((a,b) => (a.deserializeAttachment()?.seat ?? 99) - (b.deserializeAttachment()?.seat ?? 99));
+        if (candidates[0]) reply(candidates[0], { type: "takeover_offer" });
+      }
     }
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -364,11 +382,18 @@ export class GameRoom extends DurableObject {
       if (host) reply(host, { type: "peer_left", seat: info.seat });
     } else if (info.role === "host") {
       const meta = await this.ctx.storage.get("meta");
-      await this.removeDirectory(meta?.code);
-      // The room snapshot remains stored; clients are told that the host went offline.
-      for (const socket of this.ctx.getWebSockets("player")) {
-        reply(socket, { type: "error", message: "Ведущий отключился. Комната сохранена, но игра приостановлена." });
+      const state = await this.ctx.storage.get("state");
+      if (meta?.players?.[info.seat]) {
+        meta.players[info.seat] = { ...meta.players[info.seat], online: false, bot: true };
+        await this.ctx.storage.put("meta", meta);
       }
+      if (state?.players?.[info.seat]) {
+        state.players[info.seat] = { ...state.players[info.seat], online: false, bot: true, ready: false };
+        await this.ctx.storage.put("state", state);
+      }
+      if (meta) await this.updateDirectory(meta, state);
+      const candidates = this.ctx.getWebSockets("player").filter((socket) => socket.readyState === WebSocket.OPEN).sort((a,b) => (a.deserializeAttachment()?.seat ?? 99) - (b.deserializeAttachment()?.seat ?? 99));
+      if (candidates[0]) reply(candidates[0], { type: "takeover_offer" });
     }
   }
 
