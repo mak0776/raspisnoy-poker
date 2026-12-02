@@ -377,15 +377,20 @@ export class GameRoom extends DurableObject {
         }
         for (const socket of this.ctx.getWebSockets("player")) reply(socket, message);
       }
-    } else if (attachment.role === "join" && data.type === "action") {
-      // Route player actions only to the currently active host socket.
-      // Durable Objects can briefly retain a closed/replaced socket at index 0.
-      const hosts = this.ctx.getWebSockets("host").filter((candidate) => candidate.readyState === WebSocket.OPEN);
-      const savedState = await this.ctx.storage.get("state");
-      const hostSeat = savedState?.hostSeat;
-      const host = hosts.find((candidate) => (candidate.deserializeAttachment() || {}).seat === hostSeat) || hosts[0];
-      if (host) reply(host, { type: "action", seat: attachment.seat, action: data.action });
-      else reply(ws, { type: "error", message: "Ведущий временно отключён." });
+    } else if (data.type === "action" && attachment.role !== "host") {
+      // Route every player action to the live host. Do not rely on the saved
+      // hostSeat: it can be stale during reconnect/takeover and silently drop
+      // a perfectly valid card click.
+      const hosts = this.ctx.getWebSockets()
+        .filter((candidate) => candidate.readyState === WebSocket.OPEN)
+        .filter((candidate) => (candidate.deserializeAttachment() || {}).role === "host");
+      if (hosts.length) {
+        const actionMessage = { type: "action", seat: attachment.seat, action: data.action };
+        for (const host of hosts) reply(host, actionMessage);
+        reply(ws, { type: "action_forwarded" });
+      } else {
+        reply(ws, { type: "error", message: "Ведущий временно отключён. Переподключите комнату." });
+      }
     }
   }
 
