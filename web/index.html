@@ -1065,11 +1065,11 @@ $("leaveBtn").onclick=()=>{try{socket?.close()}catch{}location.reload()};
 
 const reactionNames={tomato:"🍅",egg:"🥚",slap:"👋",hookah:"🎁"};
  const hookahPhotoUrl="https://www.elwano.de/media/image/b1/05/c8/mattpear-simple-m-ball-black-shisha.jpg";
- const hookahSvg='<img src="'+hookahPhotoUrl+'" alt="Кальян MattPear" loading="eager">;'
+ const hookahSvg='<img src="'+hookahPhotoUrl+'" alt="Кальян MattPear" loading="eager">'
  const activeGifts={};let giftTicker=null;
  function renderSeatGifts(){document.querySelectorAll("[data-avatar-seat]").forEach(a=>{const seat=Number(a.dataset.avatarSeat),wrap=a.parentElement;wrap.querySelector(".seat-gift")?.remove();const gift=activeGifts[seat];if(!gift||gift.expiresAt<=Date.now()){delete activeGifts[seat];return;}const badge=document.createElement("div");badge.className="seat-gift";badge.innerHTML=hookahSvg;wrap.appendChild(badge);});if(!giftTicker)giftTicker=setInterval(()=>renderSeatGifts(),1000);}
  function setHookahGift(ev){if(ev?.kind!=="hookah"||!Number.isInteger(Number(ev.to)))return;const seat=Number(ev.to),expiresAt=Number(ev.expiresAt)||Date.now()+300000;if(expiresAt<=Date.now())return;activeGifts[seat]={...ev,expiresAt};renderSeatGifts();}
-let hookahSmokeTicker=setInterval(()=>{const now=Date.now();for(const [key,gift] of Object.entries(activeGifts)){if(gift.expiresAt<=now){delete activeGifts[key];continue;}if(Math.random()<.58){const avatar=document.querySelector('[data-avatar-seat="'+key+'"]');if(avatar){const puff=document.createElement("span");puff.className="hookah-smoke";puff.textContent="💨";avatar.parentElement.appendChild(puff);setTimeout(()=>puff.remove(),2900);}}}renderSeatGifts();},18000);
+let hookahSmokeTicker=setInterval(()=>{const now=Date.now();for(const [key,gift] of Object.entries(activeGifts)){if(gift.expiresAt<=now){delete activeGifts[key];continue;}{const avatar=document.querySelector('[data-avatar-seat="'+key+'"]');if(avatar){const puff=document.createElement("span");puff.className="hookah-smoke";puff.textContent="💨";avatar.parentElement.appendChild(puff);setTimeout(()=>puff.remove(),2900);}}}renderSeatGifts();},18000);
 let reactionMenu=null;
 function closeReactionMenu(){reactionMenu?.remove();reactionMenu=null;}
 function reactionSound(kind){
