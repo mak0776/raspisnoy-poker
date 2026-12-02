@@ -362,14 +362,15 @@ export class GameRoom extends DurableObject {
           // Player sockets are registered with the Durable Object tag "player".
           // Use that authoritative tag for state delivery instead of relying on
           // attachment.role, which can differ on restored/reconnected sockets.
-          for (const socket of this.ctx.getWebSockets("player")) {
+          // Route state to every connected joiner by its serialized role.
+          // This avoids relying on Durable Object tag lookup for gameplay delivery.
+          for (const socket of this.ctx.getWebSockets()) {
             if (socket.readyState !== WebSocket.OPEN) continue;
             const info = socket.deserializeAttachment() || {};
-            if (Number.isInteger(info.seat)) {
-              const view = this.viewFor(nextState, info.seat);
-              reply(socket, { type: "view", view });
-              if (nextState.phase !== "lobby") reply(socket, { type: "game_started", view });
-            }
+            if (info.role !== "join" || !Number.isInteger(info.seat)) continue;
+            const view = this.viewFor(nextState, info.seat);
+            reply(socket, { type: "view", view });
+            if (nextState.phase !== "lobby") reply(socket, { type: "game_started", view });
           }
           const meta = await this.ctx.storage.get("meta");
           if (meta && Array.isArray(nextState.players)) {
