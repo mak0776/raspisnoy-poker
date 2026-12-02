@@ -196,6 +196,7 @@ export class GameRoom extends DurableObject {
       connection = await this.withAdmissionLock(async () => {
       let meta = await this.ctx.storage.get("meta");
       let assignedSeat = 0;
+      let returningPlayer = false;
       if (role === "host") {
         if (this.ctx.getWebSockets("host").some((ws) => ws.readyState === WebSocket.OPEN)) throw new Error("В этой комнате уже есть ведущий.");
         if (takeover) {
@@ -230,6 +231,7 @@ export class GameRoom extends DurableObject {
         const currentState = await this.ctx.storage.get("state");
         const returningSeat = (meta.players || []).findIndex((p) => p?.playerId === playerId);
         if (returningSeat >= 0) {
+          returningPlayer = true;
           assignedSeat = returningSeat;
           for (const oldSocket of this.ctx.getWebSockets("player")) {
             const oldInfo = oldSocket.deserializeAttachment() || {};
@@ -237,6 +239,14 @@ export class GameRoom extends DurableObject {
           }
           meta.players[returningSeat] = { ...meta.players[returningSeat], seat: returningSeat, name, avatar, playerId, online: true, bot: false };
           await this.ctx.storage.put("meta", meta);
+          // Restore the human player in the authoritative snapshot immediately;
+          // the host receives peer_reconnected below and broadcasts the same state.
+          if (currentState?.players?.[returningSeat]) {
+            currentState.players[returningSeat] = {
+              ...currentState.players[returningSeat], seat: returningSeat, name, avatar, playerId, online: true, bot: false
+            };
+            await this.ctx.storage.put("state", currentState);
+          }
         } else {
           if (currentState?.phase && currentState.phase !== "lobby") throw new Error("Игра уже началась. Войти во время партии может только игрок со своего сохранённого профиля.");
           const occupied = new Set(
@@ -289,7 +299,7 @@ export class GameRoom extends DurableObject {
       const state = await this.ctx.storage.get("state");
       if (state) reply(server, { type: "view", view: this.viewFor(state, seat) });
       const host = this.ctx.getWebSockets("host")[0];
-      if (host) reply(host, { type: (await this.ctx.storage.get("state"))?.phase && (await this.ctx.storage.get("state")).phase !== "lobby" ? "peer_reconnected" : "peer_joined", seat, name, avatar, playerId });
+      if (host) reply(host, { type: returningPlayer ? "peer_reconnected" : "peer_joined", seat, name, avatar, playerId });
       else {
         const candidates = this.ctx.getWebSockets("player").filter((candidate) => candidate.readyState === WebSocket.OPEN).sort((a,b) => (a.deserializeAttachment()?.seat ?? 99) - (b.deserializeAttachment()?.seat ?? 99));
         if (candidates[0]) reply(candidates[0], { type: "takeover_offer" });
