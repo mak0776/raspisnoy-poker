@@ -14,6 +14,7 @@ export default {
     const url = new URL(request.url);
     const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    if (url.pathname === "/rooms" && request.method === "GET") { const lobby = env.LOBBY.get(env.LOBBY.idFromName("public-rooms")); const response = await lobby.fetch("https://lobby.internal/list"); return new Response(await response.text(), { status: response.status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } }); }
     if (url.pathname === "/health") {
       return Response.json({ ok: true, service: "raspisnoy-poker-realtime" }, { headers: cors });
     }
@@ -36,7 +37,42 @@ export default {
   }
 };
 
+export class Lobby extends DurableObject {
+  async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname === "/list") {
+      const entries = await this.ctx.storage.list({ prefix: "room:" });
+      const rooms = []; const now = Date.now();
+      for (const [key, room] of entries) { if (!room || now - (room.updatedAt || 0) > 90000) { await this.ctx.storage.delete(key); continue; } rooms.push(room); }
+      rooms.sort((a,b) => (b.createdAt || 0) - (a.createdAt || 0));
+      return Response.json({ rooms }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (request.method !== "POST") return new Response("Method not allowed", { status: 405 });
+    const body = await request.json().catch(() => null);
+    if (!body || !safeCode(body.code)) return new Response("Invalid room", { status: 400 });
+    if (url.pathname === "/upsert") { await this.ctx.storage.put("room:" + body.code, body); return Response.json({ok:true}); }
+    if (url.pathname === "/remove") { await this.ctx.storage.delete("room:" + body.code); return Response.json({ok:true}); }
+    return new Response("Not found", { status: 404 });
+  }
+}
+
 export class GameRoom extends DurableObject {
+  constructor(ctx, env) { super(ctx, env); this.env = env; }
+  async updateDirectory(meta, state) {
+    if (!meta?.code) return;
+    const players = state?.players || meta.players || [];
+    const phase = state?.phase || meta.phase || "lobby";
+    const online = players.filter(p => p?.name && (p.online || p.bot)).length;
+    const freeSeats = players.slice(1).filter(p => !p?.name).length;
+    const room = { code: meta.code, owner: players[0]?.name || meta.owner || "Ведущий", mode: Number.isInteger(state?.mode) ? state.mode : (Number.isInteger(meta.mode) ? meta.mode : 0), phase, players: Math.max(1, online), freeSeats, joinable: phase === "lobby" && freeSeats > 0, createdAt: meta.createdAt || Date.now(), updatedAt: Date.now() };
+    const lobby = this.env.LOBBY.get(this.env.LOBBY.idFromName("public-rooms"));
+    await lobby.fetch("https://lobby.internal/upsert", { method: "POST", body: JSON.stringify(room) });
+  }
+  async removeDirectory(code) {
+    if (!code) return;
+    const lobby = this.env.LOBBY.get(this.env.LOBBY.idFromName("public-rooms"));
+    await lobby.fetch("https://lobby.internal/remove", { method: "POST", body: JSON.stringify({ code }) });
+  }
   async withAdmissionLock(fn) {
     const previous = this.admissionQueue || Promise.resolve();
     let release;
@@ -57,6 +93,7 @@ export class GameRoom extends DurableObject {
       const players = this.ctx.getWebSockets("player").filter((ws) => ws.readyState === WebSocket.OPEN).length;
       const result = !meta ? { ok: false, reason: "Комната с таким кодом не найдена." } :
         !hostOnline ? { ok: false, reason: "Ведущий создал комнату, но сейчас не подключён к серверу." } :
+        state?.phase && state.phase !== "lobby" ? { ok: false, reason: "Игра уже началась, вход закрыт." } :
         { ok: true, freeSeats: Math.max(0, 3 - players), message: "Комната доступна." };
       return Response.json(result, { headers: { "Cache-Control": "no-store" } });
     }
@@ -78,7 +115,7 @@ export class GameRoom extends DurableObject {
           players: Array.from({ length: 4 }, (_, seat) => ({
             seat, name: seat === 0 ? name : "", online: seat === 0
           })),
-          createdAt: meta?.createdAt || Date.now()
+          createdAt: meta?.createdAt || Date.now(), code: url.pathname.split("/").pop(), owner: name
         };
         await this.ctx.storage.put("meta", meta);
       } else {
@@ -86,6 +123,8 @@ export class GameRoom extends DurableObject {
         if (!meta || !hosts.length) {
           throw new Error("Комната не найдена или ведущий не в сети.");
         }
+        const currentState = await this.ctx.storage.get("state");
+        if (currentState?.phase && currentState.phase !== "lobby") throw new Error("Игра уже началась, вход закрыт.");
         // Reserve seats under a per-room admission lock so simultaneous joins
         // cannot both receive the same seat.
         const occupied = new Set(
@@ -114,11 +153,12 @@ export class GameRoom extends DurableObject {
       });
     } catch (error) {
       const message = error?.message || "Не удалось подключиться к комнате.";
-      const status = message.includes("уже есть ведущий") || message.includes("свободных мест") ? 409 :
+      const status = message.includes("уже есть ведущий") || message.includes("свободных мест") || message.includes("началась") ? 409 :
         message.includes("не найдена") ? 404 : 400;
       return new Response(message, { status, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     }
     const { client, server, seat } = connection;
+    if (role === "host") await this.updateDirectory(await this.ctx.storage.get("meta"), await this.ctx.storage.get("state"));
 
     // Confirm admission immediately after the WebSocket is accepted.
     // Do not depend on a client "hello" frame arriving before the UI timeout.
@@ -178,7 +218,9 @@ export class GameRoom extends DurableObject {
           meta.players = data.state.players.map((p, seat) => ({
             seat, name: p?.name || "", online: !!p?.online, bot: !!p?.bot
           }));
+          meta.mode = data.state.mode; meta.phase = data.state.phase;
           await this.ctx.storage.put("meta", meta);
+          await this.updateDirectory(meta, data.state);
         }
         for (const socket of this.ctx.getWebSockets("player")) {
           const info = socket.deserializeAttachment() || {};
@@ -201,10 +243,13 @@ export class GameRoom extends DurableObject {
       if (meta?.players?.[info.seat]) {
         meta.players[info.seat] = { seat: info.seat, name: "", online: false };
         await this.ctx.storage.put("meta", meta);
+        await this.updateDirectory(meta, await this.ctx.storage.get("state"));
       }
       const host = this.ctx.getWebSockets("host")[0];
       if (host) reply(host, { type: "peer_left", seat: info.seat });
     } else if (info.role === "host") {
+      const meta = await this.ctx.storage.get("meta");
+      await this.removeDirectory(meta?.code);
       // The room snapshot remains stored; clients are told that the host went offline.
       for (const socket of this.ctx.getWebSockets("player")) {
         reply(socket, { type: "error", message: "Ведущий отключился. Комната сохранена, но игра приостановлена." });
