@@ -319,16 +319,18 @@ export class GameRoom extends DurableObject {
     }
     // Joiners can request an authoritative snapshot if a mobile WebView misses a pushed frame.
     if (data.type === "sync_state" && attachment.role === "join") {
-      // Wait for any queued host update before returning a snapshot. Otherwise
-      // a periodic resync can race a start/turn update and send an older lobby
-      // state after the newer game state.
-      await (this.stateQueue || Promise.resolve());
-      const current = await this.ctx.storage.get("state");
-      if (current) {
-        const view = this.viewFor(current, attachment.seat);
-        reply(ws, { type: "view", view });
-        if (current.phase !== "lobby") reply(ws, { type: "game_started", view });
-      }
+      // Serialize snapshots in the same queue as host updates. A resync that
+      // overlaps a start/turn update must never deliver an older lobby view
+      // after the newer game view has already been broadcast.
+      this.stateQueue = (this.stateQueue || Promise.resolve()).then(async () => {
+        const current = await this.ctx.storage.get("state");
+        if (current) {
+          const view = this.viewFor(current, attachment.seat);
+          reply(ws, { type: "view", view });
+          if (current.phase !== "lobby") reply(ws, { type: "game_started", view });
+        }
+      }).catch(error => console.error("Room state sync failed:", error));
+      await this.stateQueue;
       return;
     }
     if (data.type === "chat_send") {
