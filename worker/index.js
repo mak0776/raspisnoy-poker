@@ -405,3 +405,5 @@ export class GameRoom extends DurableObject {
     try { ws.close(1011, "WebSocket error"); } catch {}
   }
 }
+
+// Trigger Worker deployment for automatic host migration.
