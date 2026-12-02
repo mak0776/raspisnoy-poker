@@ -319,6 +319,10 @@ export class GameRoom extends DurableObject {
     }
     // Joiners can request an authoritative snapshot if a mobile WebView misses a pushed frame.
     if (data.type === "sync_state" && attachment.role === "join") {
+      // Wait for any queued host update before returning a snapshot. Otherwise
+      // a periodic resync can race a start/turn update and send an older lobby
+      // state after the newer game state.
+      await (this.stateQueue || Promise.resolve());
       const current = await this.ctx.storage.get("state");
       if (current) {
         const view = this.viewFor(current, attachment.seat);
