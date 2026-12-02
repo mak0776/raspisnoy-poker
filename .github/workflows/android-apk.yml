@@ -1,0 +1,39 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'raspisnoy_poker_online/**'
+      - '.github/workflows/android-apk.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build APK
+        uses: gradle/gradle-build-action@v2
+        with:
+          build-root-directory: raspisnoy_poker_online
+          gradle-version: '8.7'
+          arguments: ':app:assembleDebug'
+
+      - name: Upload installable APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: raspisnoy-poker-android-apk
+          path: raspisnoy_poker_online/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 30
