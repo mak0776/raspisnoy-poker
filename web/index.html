@@ -633,6 +633,7 @@ button:focus-visible,.seat-card:focus-visible{outline:3px solid #ffe6a1;outline-
 const MODES=["9-ки","Бескозырка","Тёмная","Процент (4 карты)","Обязон","1000","Золото","Серебро","Процент (6 карт)"];
 const SUITS=["S","H","D","C"], SYMBOL={S:"♠",H:"♥",D:"♦",C:"♣"}, RANKS=["6","7","8","9","10","J","Q","K","A"];
 const REALTIME_URL="wss://raspisnoy-poker-realtime.makoev0776.workers.dev";
+// Room connection diagnostics update: 2026-12-02.
 const REALTIME_HTTP_URL=REALTIME_URL.replace(/^wss:/,"https:");
 let socket=null,host=false,mySeat=-1,roomCode="",name="",roomState=null,pendingJoker=null,chatMessages=[],chatUnread=0,chatOpened=false,botTimer=null,botBusy=false,botScheduledKey="";
 const playerId=localStorage.getItem("rp_player_id")||crypto.randomUUID();localStorage.setItem("rp_player_id",playerId);
