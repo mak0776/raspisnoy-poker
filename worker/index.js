@@ -100,6 +100,8 @@ export class GameRoom extends DurableObject {
     }
     const role = url.searchParams.get("role");
     const name = (url.searchParams.get("name") || "").trim().slice(0, 18);
+    const allowedAvatars = ["😀","😎","🤠","🥷","🦊","🐼","🐯","🐸","🐵","👑","🃏","🐺"];
+    const avatar = allowedAvatars.includes(url.searchParams.get("avatar")) ? url.searchParams.get("avatar") : "😀";
     if (role !== "host" && role !== "join") return new Response("Invalid role", { status: 400 });
     if (!name) return new Response("Player name required", { status: 400 });
 
@@ -114,7 +116,7 @@ export class GameRoom extends DurableObject {
         }
         meta = {
           players: Array.from({ length: 4 }, (_, seat) => ({
-            seat, name: seat === 0 ? name : "", online: seat === 0
+            seat, name: seat === 0 ? name : "", avatar: seat === 0 ? avatar : "😀", online: seat === 0
           })),
           createdAt: meta?.createdAt || Date.now(), code: url.pathname.split("/").pop(), owner: name
         };
@@ -140,7 +142,7 @@ export class GameRoom extends DurableObject {
         const seat = [1, 2, 3].find((candidate) => !occupied.has(candidate));
         if (seat === undefined) throw new Error("В комнате нет свободных мест.");
         assignedSeat = seat;
-        meta.players[seat] = { seat, name, online: true };
+        meta.players[seat] = { seat, name, avatar, online: true };
         await this.ctx.storage.put("meta", meta);
       }
 
@@ -148,7 +150,7 @@ export class GameRoom extends DurableObject {
       const [client, server] = Object.values(pair);
       const seat = assignedSeat;
       this.ctx.acceptWebSocket(server, [role === "host" ? "host" : "player"]);
-      server.serializeAttachment({ role, seat, name });
+      server.serializeAttachment({ role, seat, name, avatar });
       // The client confirms the WebSocket is open with a hello message.
       return { client, server, seat };
       });
@@ -173,7 +175,7 @@ export class GameRoom extends DurableObject {
       const state = await this.ctx.storage.get("state");
       if (state) reply(server, { type: "view", view: this.viewFor(state, seat) });
       const host = this.ctx.getWebSockets("host")[0];
-      if (host) reply(host, { type: "peer_joined", seat, name });
+      if (host) reply(host, { type: "peer_joined", seat, name, avatar });
     }
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -201,11 +203,12 @@ export class GameRoom extends DurableObject {
       const text = typeof data.text === "string" ? data.text.slice(0, 220).trim() : "";
       const allowedStickers = ["😂","🤣","🤡","🙈","🐒","🃏","🥳","💩"];
       const sticker = typeof data.sticker === "string" && allowedStickers.includes(data.sticker) ? data.sticker : "";
-      if (!text && !sticker) return;
+      const audio = typeof data.audio === "string" && /^data:audio\/(webm|ogg|mp4);base64,/.test(data.audio) && data.audio.length <= 125000 ? data.audio : "";
+      if (!text && !sticker && !audio) return;
       const chat = await this.ctx.storage.get("chat") || [];
-      const message = { id: crypto.randomUUID(), seat: attachment.seat, name: attachment.name || "Игрок", text, sticker, time: Date.now() };
+      const message = { id: crypto.randomUUID(), seat: attachment.seat, name: attachment.name || "Игрок", avatar: attachment.avatar || "😀", text, sticker, audio, time: Date.now() };
       chat.push(message);
-      while (chat.length > 100) chat.shift();
+      while (chat.length > 100 || JSON.stringify(chat).length > 1400000) chat.shift();
       await this.ctx.storage.put("chat", chat);
       const targets = [...this.ctx.getWebSockets("host"), ...this.ctx.getWebSockets("player")];
       for (const target of targets) if (target !== ws) reply(target, { type: "chat_message", message });
@@ -217,7 +220,7 @@ export class GameRoom extends DurableObject {
         const meta = await this.ctx.storage.get("meta");
         if (meta && Array.isArray(data.state.players)) {
           meta.players = data.state.players.map((p, seat) => ({
-            seat, name: p?.name || "", online: !!p?.online, bot: !!p?.bot
+            seat, name: p?.name || "", avatar: p?.avatar || "😀", online: !!p?.online, bot: !!p?.bot
           }));
           meta.mode = data.state.mode; meta.phase = data.state.phase;
           await this.ctx.storage.put("meta", meta);
