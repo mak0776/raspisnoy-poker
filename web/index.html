@@ -1021,12 +1021,11 @@ function openRealtime(role,takeover=false){
     }catch(err){console.error("Realtime message error",err)}
    };
    socket.onopen=()=>{
-    // A successful WebSocket open means the server accepted the room connection.
-    // Do not wait for an additional application-level "connected" frame.
+    // Wait for the Durable Object's application-level admission confirmation.
+    // A raw WebSocket open alone is not enough to mark the player as seated.
     opened=true;
     try{socket.send(JSON.stringify({type:"hello"}))}
-    catch(e){console.warn("Не удалось отправить hello:",e)}
-    finish();
+    catch(e){finish(new Error("Не удалось подтвердить подключение к комнате."));}
    };
    socket.onerror=()=>{if(!settled)finish(new Error("HTTPS-сервер доступен, но WebSocket-соединение не установлено. Проверьте интернет у ведущего и игроков; попробуйте открыть игру в Chrome."));};
    socket.onclose=e=>{
