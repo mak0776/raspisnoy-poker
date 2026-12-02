@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
         val request = pendingAudioRequest
         pendingAudioRequest = null
         if (request != null) {
-            if (granted) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else request.deny()
+            if (granted) request.grant(audioResources.toTypedArray()) else request.deny()
         }
     }
 
@@ -61,9 +61,9 @@ class MainActivity : ComponentActivity() {
 
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
-                    val trustedHost = request.origin.host == "mak0776.github.io"
-                    val wantsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
-                    if (!trustedHost || !wantsAudio) {
+                    val trustedOrigin = request.origin.scheme == "https" && request.origin.host?.lowercase() == "mak0776.github.io"
+                    val audioResources = request.resources.filter { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }
+                    if (!trustedOrigin || audioResources.isEmpty()) {
                         request.deny()
                         return@runOnUiThread
                     }
