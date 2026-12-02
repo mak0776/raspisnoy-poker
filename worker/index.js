@@ -142,7 +142,9 @@ export class GameRoom extends DurableObject {
     const role = url.searchParams.get("role");
     const name = (url.searchParams.get("name") || "").trim().slice(0, 18);
     const allowedAvatars = ["😀","😎","🤠","🥷","🦊","🐼","🐯","🐸","🐵","👑","🃏","🐺"];
-    const avatar = allowedAvatars.includes(url.searchParams.get("avatar")) ? url.searchParams.get("avatar") : "😀";
+    const requestedAvatar = url.searchParams.get("avatar") || "";
+    const photoAvatar = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(requestedAvatar) && requestedAvatar.length <= 15000;
+    const avatar = photoAvatar ? requestedAvatar : (allowedAvatars.includes(requestedAvatar) ? requestedAvatar : "😀");
     const playerId = (url.searchParams.get("pid") || "").slice(0, 64);
     if (!/^[a-f0-9-]{24,64}$/i.test(playerId)) return new Response("Invalid player profile", { status: 400 });
     if (role !== "host" && role !== "join") return new Response("Invalid role", { status: 400 });
