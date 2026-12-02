@@ -1064,8 +1064,8 @@ $("leaveBtn").onclick=()=>{try{socket?.close()}catch{}location.reload()};
 
 
 const reactionNames={tomato:"🍅",egg:"🥚",slap:"👋",hookah:"🎁"};
- const hookahPhotoUrl="https://static.wixstatic.com/media/7797d5_360dd9c1c3da4245aabfa336dcdad3db~mv2.webp/v1/fill/w_1500%2Ch_1342%2Cal_c%2Cq_90%2Cenc_avif%2Cquality_auto/7797d5_360dd9c1c3da4245aabfa336dcdad3db~mv2.webp";
- const hookahSvg='<img src="'+hookahPhotoUrl+'" alt="Кальян MattPear" loading="eager">'
+ const hookahPhotoUrl="https://shishagear.com/cdn/shop/products/Simple_M_Hookah.jpg?v=1754592111";
+ const hookahSvg='<img src="'+hookahPhotoUrl+'" alt="Кальян MattPear с прозрачной колбой" loading="eager" referrerpolicy="no-referrer">'
  const activeGifts={};let giftTicker=null;
  function renderSeatGifts(){document.querySelectorAll("[data-avatar-seat]").forEach(a=>{const seat=Number(a.dataset.avatarSeat),wrap=a.parentElement;wrap.querySelector(".seat-gift")?.remove();const gift=activeGifts[seat];if(!gift||gift.expiresAt<=Date.now()){delete activeGifts[seat];return;}const badge=document.createElement("div");badge.className="seat-gift";badge.innerHTML=hookahSvg;wrap.appendChild(badge);});if(!giftTicker)giftTicker=setInterval(()=>renderSeatGifts(),1000);}
  function setHookahGift(ev){if(ev?.kind!=="hookah"||!Number.isInteger(Number(ev.to)))return;const seat=Number(ev.to),expiresAt=Number(ev.expiresAt)||Date.now()+300000;if(expiresAt<=Date.now())return;activeGifts[seat]={...ev,expiresAt};renderSeatGifts();}
