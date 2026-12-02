@@ -1,0 +1,16 @@
+{
+  "id": "/raspisnoy-poker/",
+  "name": "Расписной покер онлайн",
+  "short_name": "Расписной покер",
+  "description": "Онлайн-игра в расписной покер на четырёх игроков",
+  "lang": "ru",
+  "start_url": "/raspisnoy-poker/",
+  "scope": "/raspisnoy-poker/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#06140f",
+  "theme_color": "#082c22",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
