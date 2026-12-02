@@ -238,7 +238,7 @@ export class GameRoom extends DurableObject {
           meta.players[returningSeat] = { ...meta.players[returningSeat], seat: returningSeat, name, avatar, playerId, online: true, bot: false };
           await this.ctx.storage.put("meta", meta);
         } else {
-          if (hosts.length && currentState?.phase && currentState.phase !== "lobby") throw new Error("Игра уже началась. Войти во время партии может только игрок со своего сохранённого профиля.");
+          if (currentState?.phase && currentState.phase !== "lobby") throw new Error("Игра уже началась. Войти во время партии может только игрок со своего сохранённого профиля.");
           const occupied = new Set(
             this.ctx.getWebSockets("player")
               .filter((ws) => ws.readyState === WebSocket.OPEN)
