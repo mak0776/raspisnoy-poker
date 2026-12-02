@@ -636,7 +636,8 @@ const REALTIME_URL="wss://raspisnoy-poker-realtime.makoev0776.workers.dev";
 // Room connection diagnostics update: 2026-12-02.
 const REALTIME_HTTP_URL=REALTIME_URL.replace(/^wss:/,"https:");
 let socket=null,host=false,mySeat=-1,roomCode="",name="",roomState=null,pendingJoker=null,chatMessages=[],chatUnread=0,chatOpened=false,botTimer=null,botBusy=false,botScheduledKey="";
-const playerId=localStorage.getItem("rp_player_id")||crypto.randomUUID();localStorage.setItem("rp_player_id",playerId);
+function makeId(){if(globalThis.crypto?.randomUUID)return globalThis.makeId();return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==="x"?r:(r&3|8)).toString(16)});}
+const playerId=localStorage.getItem("rp_player_id")||makeId();localStorage.setItem("rp_player_id",playerId);
 const $=id=>document.getElementById(id);
 MODES.forEach((m,i)=>{const o=document.createElement("option");o.value=i;o.textContent=m;$("modeSelect").append(o)});
 function msg(t){$("homeMsg").textContent=t;$("homeMsg").classList.remove("hidden")}
@@ -784,7 +785,7 @@ function broadcast(){
 }
 function sendHost(action){const seat=host?(Number.isInteger(mySeat)?mySeat:-1):(Number.isInteger(roomState?.mySeat)?roomState.mySeat:(Number.isInteger(mySeat)?mySeat:-1));if(!Number.isInteger(seat)||seat<0||seat>3){msg("Не удалось определить ваше место за столом. Переподключитесь к комнате.");return;}if(host){handleAction(seat,action)}else if(socket?.readyState===WebSocket.OPEN){socket.send(JSON.stringify({type:"action",action,seat}))}else{msg("Нет связи с ведущим. Переподключитесь к комнате.");}}
 function handleAction(seat,a){if(!host||!roomState)return;const s=roomState,p=s.players[seat];if(!p)return;
-if(a.type==="reaction"){const target=Number(a.target),kind=a.kind;if(!Number.isInteger(target)||target<0||target>3||target===seat||!["tomato","egg","slap","hookah"].includes(kind)||!s.players[target]?.name)return;const event={type:"table_reaction",from:seat,to:target,kind,id:crypto.randomUUID(),expiresAt:kind==="hookah"?Date.now()+300000:0};if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"host_message",message:event}));playTableReaction(event);setHookahGift(event);return;}
+if(a.type==="reaction"){const target=Number(a.target),kind=a.kind;if(!Number.isInteger(target)||target<0||target>3||target===seat||!["tomato","egg","slap","hookah"].includes(kind)||!s.players[target]?.name)return;const event={type:"table_reaction",from:seat,to:target,kind,id:makeId(),expiresAt:kind==="hookah"?Date.now()+300000:0};if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"host_message",message:event}));playTableReaction(event);setHookahGift(event);return;}
 if(a.type==="ready"){if(p.bot)return;p.ready=a.value;broadcast();return}
 if(a.type==="add_bot"&&seat===mySeat&&s.phase==="lobby"){const slot=s.players.findIndex((x,i)=>i>0&&!x.name);if(slot<0){say("Свободных мест больше нет.");return}s.players[slot]={seat:slot,name:"Бот "+slot,ready:true,online:false,bot:true};say("Добавлен бот на место "+(slot+1)+".");broadcast();return}
 if(a.type==="remove_bot"&&seat===mySeat&&s.phase==="lobby"){const slot=[3,2,1].find(i=>s.players[i]?.bot);if(slot===undefined){say("Нет ботов, которых можно убрать.");return}s.players[slot]={seat:slot,name:"",ready:false,online:false,bot:false};say("Бот убран.");broadcast();return}
@@ -1039,7 +1040,7 @@ $("createBtn").onclick=async()=>{
  syncProfile();
  if(!name){msg("Введите имя.");return;}
  roomCode=code();host=true;mySeat=0;
- roomState=freshState();roomState.gameId=crypto.randomUUID();roomState.players[0]={seat:0,name,avatar:profile.photo||profile.avatar,playerId,ready:false,online:true};localStorage.setItem("rp_last_room",roomCode);
+ roomState=freshState();roomState.gameId=makeId();roomState.players[0]={seat:0,name,avatar:profile.photo||profile.avatar,playerId,ready:false,online:true};localStorage.setItem("rp_last_room",roomCode);
  $("createBtn").disabled=true;$("createBtn").textContent="Подключаемся…";msg("Создаём комнату на сервере…");
  try{
   await checkRealtime("host");
