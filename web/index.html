@@ -701,6 +701,18 @@ $("playerName").value=profile.name;$("playerAvatar").value=profile.avatar;
 $("playerName").addEventListener("change",()=>{profile.name=$("playerName").value.trim().slice(0,18);localStorage.setItem("rp_player_name",profile.name)});
 $("playerAvatar").addEventListener("change",()=>{profile.avatar=$("playerAvatar").value;localStorage.setItem("rp_player_avatar",profile.avatar)});
 function syncProfile(){name=$("playerName").value.trim().slice(0,18);profile.name=name;profile.avatar=$("playerAvatar").value||"😀";if(name)localStorage.setItem("rp_player_name",name);localStorage.setItem("rp_player_avatar",profile.avatar)}
+async function openStats(){
+ const box=$("statsContent");$("statsModal").classList.remove("hidden");box.textContent="Загружаем статистику…";
+ try{
+  const response=await fetch(REALTIME_HTTP_URL+"/profile?pid="+encodeURIComponent(playerId)+"&ts="+Date.now(),{cache:"no-store"});
+  if(!response.ok)throw new Error("HTTP "+response.status);
+  const st=await response.json(),rate=st.games?Math.round(st.wins/st.games*100):0;
+  box.innerHTML='<div class="scoregrid"><div class="status"><b>Партий сыграно</b><br>'+Number(st.games||0)+'</div><div class="status"><b>Побед</b><br>'+Number(st.wins||0)+'</div><div class="status"><b>Поражений</b><br>'+Number(st.losses||0)+'</div><div class="status"><b>Ничьих</b><br>'+Number(st.draws||0)+'</div><div class="status"><b>Выиграно очков</b><br>+'+Number(st.pointsWon||0)+'</div><div class="status"><b>Проиграно очков</b><br>−'+Number(st.pointsLost||0)+'</div><div class="status"><b>Баланс очков</b><br>'+Number(st.netPoints||0)+'</div><div class="status"><b>Процент побед</b><br>'+rate+'%</div></div>';
+ }catch(e){box.textContent="Не удалось загрузить статистику. Проверьте подключение к интернету.";}
+}
+$("statsOpen").onclick=openStats;$("statsOpenGame").onclick=openStats;
+$("statsClose").onclick=()=>$("statsModal").classList.add("hidden");
+$("statsModal").onclick=e=>{if(e.target===$("statsModal"))$("statsModal").classList.add("hidden")};
 function paintSoundButton(){const b=$("soundToggle");if(b){b.innerHTML=(soundEnabled?"🔊":"🔇")+' <span>'+(soundEnabled?"Звук включён":"Звук выключен")+"</span>";b.setAttribute("aria-pressed",String(soundEnabled));}}
 $("soundToggle").onclick=()=>{soundEnabled=!soundEnabled;localStorage.setItem("rp_sound_enabled",String(soundEnabled));paintSoundButton()};paintSoundButton();
 function playCardSound(){
@@ -718,7 +730,17 @@ function playCardSound(){
   osc.connect(filter);filter.connect(gain);gain.connect(ctx.destination);osc.start(now);osc.stop(now+0.12);
  }catch(e){console.debug("Card sound unavailable",e)}
 }
-function broadcast(){if(!host||!roomState)return;if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"state",state:roomState}));render();scheduleBotTurn()}
+function broadcast(){
+ if(!host||!roomState)return;
+ if(roomState.phase==="finished"&&!roomState.statsRecorded){
+  roomState.statsRecorded=true;
+  const totals=[0,0,0,0];for(const result of roomState.results||[])for(let i=0;i<4;i++)totals[i]+=Number(result.scores?.[i]||0);
+  const players=roomState.players.map((p,i)=>({id:p.playerId||"",name:p.name||"Игрок",score:totals[i]})).filter(p=>p.id);
+  if(roomState.gameId&&players.length)fetch(REALTIME_HTTP_URL+"/record",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({gameId:roomState.gameId,players})}).catch(e=>console.warn("Не удалось сохранить статистику",e));
+ }
+ if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"state",state:roomState}));
+ render();scheduleBotTurn();
+}
 function sendHost(action){if(host){handleAction(mySeat,action)}else if(socket?.readyState===WebSocket.OPEN){socket.send(JSON.stringify({type:"action",action,seat:mySeat}))}else{msg("Нет связи с ведущим. Переподключитесь к комнате.");}}
 function handleAction(seat,a){if(!host||!roomState)return;const s=roomState,p=s.players[seat];if(!p)return;
 if(a.type==="ready"){if(p.bot)return;p.ready=a.value;broadcast();return}
@@ -884,10 +906,13 @@ function handleServerMessage(data){
   roomState=data.state;mySeat=0;broadcast();return;
  }
  if(data.type==="peer_joined"&&host){
-  if(roomState&&Number.isInteger(data.seat)&&data.seat>=1&&data.seat<=3){roomState.players[data.seat]={seat:data.seat,name:data.name||"Игрок",avatar:data.avatar||"😀",ready:false,online:true};say((data.name||"Игрок")+" подключился.");broadcast();}return;
+  if(roomState&&Number.isInteger(data.seat)&&data.seat>=1&&data.seat<=3){roomState.players[data.seat]={seat:data.seat,name:data.name||"Игрок",avatar:data.avatar||"😀",playerId:data.playerId||"",ready:false,online:true,bot:false};say((data.name||"Игрок")+" подключился.");broadcast();}return;
+ }
+ if(data.type==="peer_reconnected"&&host){
+  if(roomState&&Number.isInteger(data.seat)&&data.seat>=1&&data.seat<=3){const p=roomState.players[data.seat]||{};roomState.players[data.seat]={...p,seat:data.seat,name:data.name||p.name||"Игрок",avatar:data.avatar||p.avatar||"😀",playerId:data.playerId||p.playerId||"",online:true,bot:false};say((data.name||"Игрок")+" вернулся за стол. Бот больше не ходит.");broadcast();}return;
  }
  if(data.type==="peer_left"&&host){
-  if(roomState?.players?.[data.seat]){roomState.players[data.seat]={seat:data.seat,name:"",ready:false,online:false};say("Игрок "+(data.seat+1)+" отключился.");broadcast();}return;
+  if(roomState?.players?.[data.seat]){const p=roomState.players[data.seat];if(p.name&&!p.bot){roomState.players[data.seat]={...p,ready:false,online:false,bot:true};say(p.name+" отключился. За него временно играет бот.");broadcast();}}return;
  }
  if(data.type==="action"&&host){handleAction(data.seat,data.action);return;}
  if(data.type==="view"&&!host){roomState=data.view;render();return;}
