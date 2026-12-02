@@ -610,7 +610,7 @@ button:focus-visible,.seat-card:focus-visible{outline:3px solid #ffe6a1;outline-
 .reaction-menu{position:absolute;z-index:30;left:30px;top:-43px;display:flex;gap:5px;padding:6px;border:1px solid #e8c477;border-radius:30px;background:#10271df2;box-shadow:0 6px 20px #000b;white-space:nowrap}
 .reaction-menu button{width:37px;height:37px;min-width:37px;padding:0;border-radius:50%;font-size:21px;box-shadow:0 2px 6px #0008}
 .reaction-projectile{position:fixed;z-index:99999;width:40px;height:40px;display:grid;place-items:center;font-size:32px;pointer-events:none;filter:drop-shadow(0 3px 4px #0008)}
-.reaction-impact{position:absolute;z-index:8;left:6px;top:3px;width:52px;height:52px;display:grid;place-items:center;pointer-events:none;animation:impactPop 1.15s ease-out forwards;filter:drop-shadow(0 2px 3px #0009)}.reaction-impact svg{width:100%;height:100%;overflow:visible}.reaction-impact.slap{font-size:42px;left:3px;top:-2px;animation:slapBurst .62s cubic-bezier(.15,.8,.25,1) forwards}@keyframes slapBurst{0%{opacity:0;transform:scale(.15) rotate(-35deg)}35%{opacity:1;transform:scale(1.35) rotate(12deg)}65%{opacity:1;transform:scale(1) rotate(-8deg)}100%{opacity:0;transform:scale(.75) rotate(0)}}
+.reaction-impact{position:absolute;z-index:8;left:6px;top:3px;width:52px;height:52px;display:grid;place-items:center;pointer-events:none;animation:impactPop 1.15s ease-out forwards;filter:drop-shadow(0 2px 3px #0009)}.reaction-impact svg{width:100%;height:100%;overflow:visible}.reaction-impact.slap{font-size:42px;left:3px;top:-2px;animation:slapBurst .62s cubic-bezier(.15,.8,.25,1) forwards}.slap-hand{position:absolute;z-index:25;font-size:39px;line-height:1;pointer-events:none;filter:drop-shadow(0 3px 4px #000b);will-change:transform,opacity}@keyframes slapBurst{0%{opacity:0;transform:scale(.15) rotate(-35deg)}35%{opacity:1;transform:scale(1.35) rotate(12deg)}65%{opacity:1;transform:scale(1) rotate(-8deg)}100%{opacity:0;transform:scale(.75) rotate(0)}}
 .reaction-impact.tomato{transform:rotate(-18deg)}.reaction-impact.egg{transform:rotate(12deg)}
 .seat-avatar-img.splattered{filter:saturate(1.45) sepia(.35);box-shadow:0 0 0 4px #c93427aa,0 0 17px #e33b2c99}
 @keyframes impactPop{0%{opacity:0;transform:scale(.2) rotate(-30deg)}15%{opacity:1;transform:scale(1.35) rotate(10deg)}75%{opacity:.9;transform:scale(1)}100%{opacity:0;transform:scale(.7) translateY(8px)}}
@@ -1067,6 +1067,19 @@ function playTableReaction(ev){
    :[{transform:"translate(0,0) rotate(0) scale(.65)"},{transform:"translate("+dx*.55+"px,"+dy*.55+"px) rotate(250deg) scale(1.25)",offset:.72},{transform:"translate("+dx+"px,"+dy+"px) rotate(540deg) scale(.95)"}];
   projectile.animate(flight,{duration:ev.kind==="slap"?520:620,easing:"cubic-bezier(.2,.8,.25,1)"}).onfinish=()=>{
   projectile.remove();reactionSound(ev.kind);
+  if(ev.kind==="slap"){
+   const hand=document.createElement("div");hand.className="slap-hand";hand.textContent="👋";
+   const seatRect=target.parentElement.getBoundingClientRect(),avatarRect=target.getBoundingClientRect();
+   hand.style.left=(avatarRect.left-seatRect.left+avatarRect.width*.15)+"px";
+   hand.style.top=(avatarRect.top-seatRect.top-4)+"px";
+   target.parentElement.appendChild(hand);
+   hand.animate([
+    {transform:"translate(34px,-2px) rotate(28deg) scale(.75)",opacity:0},
+    {transform:"translate(22px,0) rotate(22deg) scale(1.05)",opacity:1,offset:.2},
+    {transform:"translate(-24px,2px) rotate(-32deg) scale(1.18)",opacity:1,offset:.62},
+    {transform:"translate(-36px,0) rotate(-42deg) scale(.9)",opacity:0}
+   ],{duration:420,easing:"cubic-bezier(.2,.8,.25,1)"}).onfinish=()=>hand.remove();
+  }
   const mark=document.createElement("div");mark.className="reaction-impact "+ev.kind;mark.innerHTML=ev.kind==="tomato"?'<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#d92722" d="M31 4l7 10 12-6-2 13 12 6-12 8 6 12-15-2-8 14-8-13-14 3 4-14L2 28l14-7-2-13 13 6z"/><circle cx="7" cy="12" r="4" fill="#ed4939"/><circle cx="56" cy="8" r="3" fill="#ed4939"/><circle cx="55" cy="55" r="4" fill="#ed4939"/></svg>':ev.kind==="egg"?'<svg viewBox="0 0 64 64" aria-hidden="true"><path fill="#f3cf54" d="M30 4c-9 0-17 16-17 29s8 22 19 22 19-9 19-22S39 4 30 4z"/><path fill="#fff1b1" d="M20 20l8-5 5 7-5 7-8-2z"/><path fill="#e7b832" d="M8 47q8-9 13-1t13 1q8-7 14 2l-8 7H17z"/></svg>':"<span>💥</span>";
   target.parentElement.appendChild(mark);
   if(ev.kind==="slap"){target.animate([{transform:"translateX(0) rotate(0) scale(1)"},{transform:"translateX(-9px) rotate(-24deg) scale(.88)"},{transform:"translateX(5px) rotate(15deg) scale(1.08)"},{transform:"translateX(0) rotate(0) scale(1)"}],{duration:520,easing:"cubic-bezier(.2,.8,.25,1)"});}
