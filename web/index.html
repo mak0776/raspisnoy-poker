@@ -980,7 +980,7 @@ function takeOverRoom(){
 let takeoverBusy=false;
 // Periodic authoritative resync keeps remote tables current if a mobile WebView misses a pushed frame.
 setInterval(()=>{
- if(!host&&roomState&&socket?.readyState===WebSocket.OPEN){
+ if(!host&&socket?.readyState===WebSocket.OPEN){
   try{socket.send(JSON.stringify({type:"sync_state"}));}catch(e){console.debug("State resync request failed",e);}
  }
 },1000);
@@ -1050,6 +1050,9 @@ $("joinBtn").onclick=async()=>{
  try{
   await checkRealtime("join");
    await openRealtime("join");
+  // Request the authoritative room snapshot immediately; keep retrying even
+  // if the first server snapshot was missed by the mobile WebView.
+  if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:"sync_state"}));
   $("homeMsg").classList.add("hidden");
  }catch(e){msg("Не удалось подключиться: "+(e?.message||"ошибка соединения"));try{socket?.close()}catch{}}
  $("joinBtn").disabled=false;$("joinBtn").textContent="Войти";
