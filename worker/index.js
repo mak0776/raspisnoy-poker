@@ -339,27 +339,33 @@ export class GameRoom extends DurableObject {
     }
     if (attachment.role === "host") {
       if (data.type === "state" && data.state) {
-        data.state.hostSeat = attachment.seat;
-        await this.ctx.storage.put("state", data.state);
-        const meta = await this.ctx.storage.get("meta");
-        if (meta && Array.isArray(data.state.players)) {
-          meta.players = data.state.players.map((p, seat) => ({
-            seat, name: p?.name || "", avatar: p?.avatar || "😀", playerId: p?.playerId || meta.players?.[seat]?.playerId || "", online: !!p?.online, bot: !!p?.bot
-          }));
-          meta.mode = data.state.mode; meta.phase = data.state.phase;
-          await this.ctx.storage.put("meta", meta);
-          await this.updateDirectory(meta, data.state);
-        }
-        // Fan out the updated table view to every live joined player.
-        // Socket attachments are authoritative even if a hibernated socket's
-        // tag index is stale or incomplete.
-        for (const socket of this.ctx.getWebSockets()) {
-          if (socket.readyState !== WebSocket.OPEN) continue;
-          const info = socket.deserializeAttachment() || {};
-          if (info.role === "join" && Number.isInteger(info.seat)) {
-            reply(socket, { type: "view", view: this.viewFor(data.state, info.seat) });
+        // Serialize host state updates. Durable Object websocket callbacks can
+        // overlap while awaiting storage/network I/O; without a queue an older
+        // update can be delivered after a newer turn and leave clients stale.
+        const nextState = structuredClone(data.state);
+        nextState.hostSeat = attachment.seat;
+        this.stateQueue = (this.stateQueue || Promise.resolve()).then(async () => {
+          await this.ctx.storage.put("state", nextState);
+          // Deliver the turn/card update immediately, before the optional
+          // public-room directory refresh can delay the other players.
+          for (const socket of this.ctx.getWebSockets()) {
+            if (socket.readyState !== WebSocket.OPEN) continue;
+            const info = socket.deserializeAttachment() || {};
+            if (info.role === "join" && Number.isInteger(info.seat)) {
+              reply(socket, { type: "view", view: this.viewFor(nextState, info.seat) });
+            }
           }
-        }
+          const meta = await this.ctx.storage.get("meta");
+          if (meta && Array.isArray(nextState.players)) {
+            meta.players = nextState.players.map((p, seat) => ({
+              seat, name: p?.name || "", avatar: p?.avatar || "😀", playerId: p?.playerId || meta.players?.[seat]?.playerId || "", online: !!p?.online, bot: !!p?.bot
+            }));
+            meta.mode = nextState.mode; meta.phase = nextState.phase;
+            await this.ctx.storage.put("meta", meta);
+            await this.updateDirectory(meta, nextState);
+          }
+        }).catch((error) => console.error("Room state broadcast failed:", error));
+        await this.stateQueue;
       } else if (data.type === "host_message") {
         const message = data.message;
         if (message?.type === "table_reaction" && message.kind === "hookah" && Number.isInteger(message.to) && message.to >= 0 && message.to < 4) {
