@@ -89,6 +89,7 @@ export class GameRoom extends DurableObject {
     const url = new URL(request.url);
     if (url.pathname === "/check") {
       const meta = await this.ctx.storage.get("meta");
+      const state = await this.ctx.storage.get("state");
       const hostOnline = this.ctx.getWebSockets("host").some((ws) => ws.readyState === WebSocket.OPEN);
       const players = this.ctx.getWebSockets("player").filter((ws) => ws.readyState === WebSocket.OPEN).length;
       const result = !meta ? { ok: false, reason: "Комната с таким кодом не найдена." } :
