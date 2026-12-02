@@ -3,6 +3,8 @@ package com.example.raspisnoypoker
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.webkit.ValueCallback
 import android.webkit.PermissionRequest
 import androidx.activity.ComponentActivity
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,6 +19,11 @@ import android.view.WindowManager
 class MainActivity : ComponentActivity() {
     private lateinit var gameView: WebView
     private var pendingAudioRequest: PermissionRequest? = null
+    private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
+    private val pickProfilePhoto = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        pendingFileChooser?.onReceiveValue(if (uri != null) arrayOf(uri) else null)
+        pendingFileChooser = null
+    }
     private val requestAudioPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         val request = pendingAudioRequest
         pendingAudioRequest = null
@@ -41,6 +48,17 @@ class MainActivity : ComponentActivity() {
         gameView.settings.mediaPlaybackRequiresUserGesture = false
         gameView.webViewClient = WebViewClient()
         gameView.webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                webView: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?
+            ): Boolean {
+                pendingFileChooser?.onReceiveValue(null)
+                pendingFileChooser = filePathCallback
+                pickProfilePhoto.launch("image/*")
+                return true
+            }
+
             override fun onPermissionRequest(request: PermissionRequest) {
                 runOnUiThread {
                     val trustedHost = request.origin.host == "mak0776.github.io"
@@ -90,6 +108,8 @@ class MainActivity : ComponentActivity() {
     override fun onDestroy() {
         pendingAudioRequest?.deny()
         pendingAudioRequest = null
+        pendingFileChooser?.onReceiveValue(null)
+        pendingFileChooser = null
         gameView.destroy()
         super.onDestroy()
     }
