@@ -348,10 +348,13 @@ export class GameRoom extends DurableObject {
           await this.ctx.storage.put("state", nextState);
           // Deliver the turn/card update immediately, before the optional
           // public-room directory refresh can delay the other players.
-          for (const socket of this.ctx.getWebSockets()) {
+          // Player sockets are registered with the Durable Object tag "player".
+          // Use that authoritative tag for state delivery instead of relying on
+          // attachment.role, which can differ on restored/reconnected sockets.
+          for (const socket of this.ctx.getWebSockets("player")) {
             if (socket.readyState !== WebSocket.OPEN) continue;
             const info = socket.deserializeAttachment() || {};
-            if (info.role === "join" && Number.isInteger(info.seat)) {
+            if (Number.isInteger(info.seat)) {
               reply(socket, { type: "view", view: this.viewFor(nextState, info.seat) });
             }
           }
