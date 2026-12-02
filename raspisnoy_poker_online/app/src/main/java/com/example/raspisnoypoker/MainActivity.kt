@@ -82,22 +82,6 @@ class MainActivity : ComponentActivity() {
         })
     }
 
-    @Deprecated("Deprecated in Java")
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == audioPermissionRequestCode) {
-            val request = pendingAudioRequest
-            pendingAudioRequest = null
-            if (request != null) {
-                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                    request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
-                } else {
-                    request.deny()
-                }
-            }
-        }
-    }
-
     override fun onSaveInstanceState(outState: Bundle) {
         gameView.saveState(outState)
         super.onSaveInstanceState(outState)
