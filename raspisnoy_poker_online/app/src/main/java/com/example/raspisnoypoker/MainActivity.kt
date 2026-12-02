@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
         val request = pendingAudioRequest
         pendingAudioRequest = null
         if (request != null) {
-            if (granted) request.grant(audioResources.toTypedArray()) else request.deny()
+            if (granted) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else request.deny()
         }
     }
 
