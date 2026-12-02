@@ -329,7 +329,7 @@ export class GameRoom extends DurableObject {
       while (chat.length > 100 || JSON.stringify(chat).length > 2200000) chat.shift();
       await this.ctx.storage.put("chat", chat);
       const targets = [...this.ctx.getWebSockets("host"), ...this.ctx.getWebSockets("player")];
-      for (const target of targets) if (target !== ws) reply(target, { type: "chat_message", message });
+      for (const target of targets) { if (target.readyState === WebSocket.OPEN) reply(target, { type: "chat_message", message }); }
       return;
     }
     if (attachment.role === "host" && data.type === "heartbeat") {
