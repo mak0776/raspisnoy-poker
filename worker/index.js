@@ -317,6 +317,12 @@ export class GameRoom extends DurableObject {
       reply(ws, { type: "connected", role: attachment.role, seat: attachment.seat });
       return;
     }
+    // Joiners can request an authoritative snapshot if a mobile WebView misses a pushed frame.
+    if (data.type === "sync_state" && attachment.role === "join") {
+      const current = await this.ctx.storage.get("state");
+      if (current) reply(ws, { type: "view", view: this.viewFor(current, attachment.seat) });
+      return;
+    }
     if (data.type === "chat_send") {
       const text = typeof data.text === "string" ? data.text.slice(0, 220).trim() : "";
       const allowedStickers = ["😂","🤣","🤡","🙈","🐒","🃏","🥳","💩"];
@@ -346,6 +352,7 @@ export class GameRoom extends DurableObject {
         nextState.hostSeat = attachment.seat;
         this.stateQueue = (this.stateQueue || Promise.resolve()).then(async () => {
           await this.ctx.storage.put("state", nextState);
+          reply(ws, { type: "state_saved", phase: nextState.phase, turn: nextState.turn, trickCount: nextState.trick?.length || 0 });
           // Deliver the turn/card update immediately, before the optional
           // public-room directory refresh can delay the other players.
           // Player sockets are registered with the Durable Object tag "player".
