@@ -72,6 +72,24 @@ export default {
 export class Lobby extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === "/presence" && request.method === "GET") {
+      const ids = await this.ctx.storage.get("registered_ids") || [];
+      const onlineMap = await this.ctx.storage.get("online_map") || {};
+      const now = Date.now();
+      const active = Object.values(onlineMap).filter(v => v && now - v.lastSeen < 75000);
+      return Response.json({ registered: ids.length, online: new Set(active.map(v => v.pid)).size }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (url.pathname === "/presence" && request.method === "POST") {
+      const body = await request.json().catch(() => null);
+      if (!body || !/^[a-f0-9-]{24,64}$/i.test(body.pid || "") || typeof body.name !== "string" || !body.name.trim()) return Response.json({ error: "Invalid presence" }, { status: 400 });
+      const ids = await this.ctx.storage.get("registered_ids") || [];
+      if (!ids.includes(body.pid)) { ids.push(body.pid); await this.ctx.storage.put("registered_ids", ids); }
+      const onlineMap = await this.ctx.storage.get("online_map") || {};
+      if (body.online === false) delete onlineMap[body.pid];
+      else onlineMap[body.pid] = { pid: body.pid, name: body.name.trim().slice(0,18), lastSeen: Date.now() };
+      await this.ctx.storage.put("online_map", onlineMap);
+      return Response.json({ ok: true, registered: ids.length });
+    }
     if (url.pathname === "/profile" && request.method === "GET") {
       const pid = new URL(request.url).searchParams.get("pid") || "";
       if (!/^[a-f0-9-]{24,64}$/i.test(pid)) return Response.json({ error: "Invalid profile" }, { status: 400 });
