@@ -636,7 +636,7 @@ const REALTIME_URL="wss://raspisnoy-poker-realtime.makoev0776.workers.dev";
 // Room connection diagnostics update: 2026-12-02.
 const REALTIME_HTTP_URL=REALTIME_URL.replace(/^wss:/,"https:");
 let socket=null,host=false,mySeat=-1,roomCode="",name="",roomState=null,pendingJoker=null,chatMessages=[],chatUnread=0,chatOpened=false,botTimer=null,botBusy=false,botScheduledKey="";
-function makeId(){if(globalThis.crypto?.randomUUID)return globalThis.makeId();return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==="x"?r:(r&3|8)).toString(16)});}
+function makeId(){if(globalThis.crypto?.randomUUID)return globalThis.crypto.randomUUID();return "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==="x"?r:(r&3|8)).toString(16)});}
 const playerId=localStorage.getItem("rp_player_id")||makeId();localStorage.setItem("rp_player_id",playerId);
 const $=id=>document.getElementById(id);
 MODES.forEach((m,i)=>{const o=document.createElement("option");o.value=i;o.textContent=m;$("modeSelect").append(o)});
