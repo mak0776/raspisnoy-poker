@@ -953,10 +953,10 @@ function handleServerMessage(data){
   broadcast();say("Ведущий отключился. Вы автоматически продолжили партию в роли ведущего.");return;
  }
  if(data.type==="peer_joined"&&host){
-  if(roomState&&Number.isInteger(data.seat)&&data.seat>=1&&data.seat<=3){roomState.players[data.seat]={seat:data.seat,name:data.name||"Игрок",avatar:data.avatar||"😀",playerId:data.playerId||"",ready:false,online:true,bot:false};say((data.name||"Игрок")+" подключился.");broadcast();}return;
+  if(roomState&&Number.isInteger(data.seat)&&data.seat>=0&&data.seat<=3){roomState.players[data.seat]={seat:data.seat,name:data.name||"Игрок",avatar:data.avatar||"😀",playerId:data.playerId||"",ready:false,online:true,bot:false};say((data.name||"Игрок")+" подключился.");broadcast();}return;
  }
  if(data.type==="peer_reconnected"&&host){
-  if(roomState&&Number.isInteger(data.seat)&&data.seat>=1&&data.seat<=3){const p=roomState.players[data.seat]||{};roomState.players[data.seat]={...p,seat:data.seat,name:data.name||p.name||"Игрок",avatar:data.avatar||p.avatar||"😀",playerId:data.playerId||p.playerId||"",online:true,bot:false};say((data.name||"Игрок")+" вернулся за стол. Бот больше не ходит.");broadcast();}return;
+  if(roomState&&Number.isInteger(data.seat)&&data.seat>=0&&data.seat<=3){const p=roomState.players[data.seat]||{};roomState.players[data.seat]={...p,seat:data.seat,name:data.name||p.name||"Игрок",avatar:data.avatar||p.avatar||"😀",playerId:data.playerId||p.playerId||"",online:true,bot:false};say((data.name||"Игрок")+" вернулся за стол. Бот больше не ходит.");broadcast();}return;
  }
  if(data.type==="peer_left"&&host){
   if(roomState?.players?.[data.seat]){const p=roomState.players[data.seat];if(p.name&&!p.bot){roomState.players[data.seat]={...p,ready:false,online:false,bot:true};say(p.name+" отключился. За него временно играет бот.");broadcast();}}return;
@@ -1010,7 +1010,7 @@ function openRealtime(role,takeover=false){
    socket.onerror=()=>{if(!settled)finish(new Error("HTTPS-сервер доступен, но WebSocket-соединение не установлено. Проверьте интернет у ведущего и игроков; попробуйте открыть игру в Chrome."));};
    socket.onclose=e=>{
     if(!settled)finish(new Error("WebSocket закрыт (код "+(e?.code??"неизвестен")+")"+(e?.reason?": "+e.reason:". Сервер отклонил соединение.")));
-    else if(roomState&&opened)msg("Соединение с сервером потеряно. Обновите страницу для повторной попытки.");
+    else if(roomState&&opened&&!(e?.code===4001&&e?.reason==="Promoted to host"))msg("Соединение с сервером потеряно. Обновите страницу для повторной попытки.");
    };
   }catch(e){finish(e)}
  });
