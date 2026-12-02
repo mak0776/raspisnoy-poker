@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.content.pm.PackageManager
 import android.webkit.PermissionRequest
 import androidx.activity.ComponentActivity
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import android.os.Bundle
 import android.webkit.WebChromeClient
@@ -16,7 +17,13 @@ import android.view.WindowManager
 class MainActivity : ComponentActivity() {
     private lateinit var gameView: WebView
     private var pendingAudioRequest: PermissionRequest? = null
-    private val audioPermissionRequestCode = 1001
+    private val requestAudioPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        val request = pendingAudioRequest
+        pendingAudioRequest = null
+        if (request != null) {
+            if (granted) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else request.deny()
+        }
+    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -48,7 +55,7 @@ class MainActivity : ComponentActivity() {
                     } else {
                         pendingAudioRequest?.deny()
                         pendingAudioRequest = request
-                        requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), audioPermissionRequestCode)
+                        requestAudioPermission.launch(Manifest.permission.RECORD_AUDIO)
                     }
                 }
             }
