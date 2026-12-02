@@ -723,12 +723,13 @@ let cardAudioContext=null;
 let soundEnabled=localStorage.getItem("rp_sound_enabled")!=="false";
 let lastShownBids=null,bidRevealTimer=null,voiceRecorder=null,voiceChunks=[];
 const profile={name:localStorage.getItem("rp_player_name")||"",avatar:localStorage.getItem("rp_player_avatar")||"😀",photo:localStorage.getItem("rp_player_photo")||""};
+if(!name)name=profile.name;if(name)sendPresence(true);
 $("roomCodeInput").value=localStorage.getItem("rp_last_room")||"";
 $("playerName").value=profile.name;$("playerAvatar").value=profile.avatar;
 const avatarPreview=$("avatarPreview"),avatarFile=$("avatarFile");
 function refreshAvatarPreview(){if(profile.photo){avatarPreview.src=profile.photo;avatarPreview.classList.remove("hidden")}else{avatarPreview.removeAttribute("src");avatarPreview.classList.add("hidden")}}
 refreshAvatarPreview();
-$("playerName").addEventListener("change",()=>{profile.name=$("playerName").value.trim().slice(0,18);localStorage.setItem("rp_player_name",profile.name)});
+$("playerName").addEventListener("change",()=>{profile.name=$("playerName").value.trim().slice(0,18);name=profile.name;localStorage.setItem("rp_player_name",profile.name);if(name)sendPresence(true)});
 $("playerAvatar").addEventListener("change",()=>{profile.avatar=$("playerAvatar").value;localStorage.setItem("rp_player_avatar",profile.avatar)});
 avatarFile.addEventListener("change",()=>{const file=avatarFile.files?.[0];if(!file)return;if(!file.type.startsWith("image/")){msg("Выберите изображение.");return}if(file.size>8*1024*1024){msg("Фото должно быть меньше 8 МБ.");return}const img=new Image(),reader=new FileReader();reader.onload=()=>{img.onload=()=>{const canvas=document.createElement("canvas");canvas.width=128;canvas.height=128;const ctx=canvas.getContext("2d");const side=Math.min(img.width,img.height),sx=(img.width-side)/2,sy=(img.height-side)/2;ctx.drawImage(img,sx,sy,side,side,0,0,128,128);let data=canvas.toDataURL("image/jpeg",.62);if(data.length>14500)data=canvas.toDataURL("image/jpeg",.48);if(data.length>14500){msg("Фото слишком сложное. Выберите другое изображение.");return}profile.photo=data;localStorage.setItem("rp_player_photo",data);refreshAvatarPreview();msg("Фотография сохранена в профиле.");};img.src=reader.result;};reader.readAsDataURL(file);});
 $("removeAvatarPhoto").onclick=()=>{profile.photo="";localStorage.removeItem("rp_player_photo");refreshAvatarPreview();msg("Установлена стандартная аватарка.");};
