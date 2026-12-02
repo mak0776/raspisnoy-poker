@@ -965,6 +965,7 @@ function handleServerMessage(data){
  if(data.type==="table_reaction"){playTableReaction(data);setHookahGift(data);return;}
   if(data.type==="gift_state"){for(const [seat,gift] of Object.entries(data.gifts||{}))if(gift?.expiresAt>Date.now()&&(!activeGifts[seat]||Number(gift.expiresAt)>Number(activeGifts[seat].expiresAt)))activeGifts[seat]=gift;renderSeatGifts();return;}
  if(data.type==="view"&&!host){roomState=data.view;render();return;}
+ if(data.type==="state_saved"&&host){return;}
  if(data.type==="error"){msg(data.message||"Ошибка сервера.");}
 }
 function takeOverRoom(){
@@ -973,6 +974,12 @@ function takeOverRoom(){
  openRealtime("host",true).then(()=>{takeoverBusy=false;}).catch(e=>{takeoverBusy=false;host=false;msg("Не удалось автоматически принять управление: "+(e?.message||"ошибка подключения"));});
 }
 let takeoverBusy=false;
+// Periodic authoritative resync keeps remote tables current if a mobile WebView misses a pushed frame.
+setInterval(()=>{
+ if(!host&&roomState&&socket?.readyState===WebSocket.OPEN){
+  try{socket.send(JSON.stringify({type:"sync_state"}));}catch(e){console.debug("State resync request failed",e);}
+ }
+},1000);
 async function checkRealtime(role){
  // Do not block room admission on an HTTP preflight. The WebSocket handshake
  // itself validates the room and returns the precise server-side error.
