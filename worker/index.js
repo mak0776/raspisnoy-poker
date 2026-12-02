@@ -15,6 +15,28 @@ export default {
     const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (url.pathname === "/rooms" && request.method === "GET") { const lobby = env.LOBBY.get(env.LOBBY.idFromName("public-rooms")); const response = await lobby.fetch("https://lobby.internal/list"); return new Response(await response.text(), { status: response.status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } }); }
+    if (url.pathname === "/presence" && (request.method === "GET" || request.method === "POST")) {
+      const lobby = env.LOBBY.get(env.LOBBY.idFromName("public-rooms"));
+      const response = await lobby.fetch("https://lobby.internal/presence" + (request.method === "GET" ? "" : "?write=1"), { method: request.method, ...(request.method === "POST" ? { body: await request.text(), headers: { "Content-Type": "application/json" } } : {}) });
+      return new Response(await response.text(), { status: response.status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+    }
+    if (url.pathname === "/presence" && request.method === "GET") {
+      const ids = await this.ctx.storage.get("registered_ids") || [];
+      const onlineMap = await this.ctx.storage.get("online_map") || {};
+      const now = Date.now(), active = Object.values(onlineMap).filter(v => v && now - v.lastSeen < 75000);
+      return Response.json({ registered: ids.length, online: new Set(active.map(v => v.pid)).size }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (url.pathname === "/presence" && request.method === "POST") {
+      const body = await request.json().catch(() => null);
+      if (!body || !/^[a-f0-9-]{24,64}$/i.test(body.pid || "") || typeof body.name !== "string" || !body.name.trim()) return Response.json({ error: "Invalid presence" }, { status: 400 });
+      const ids = await this.ctx.storage.get("registered_ids") || [];
+      if (!ids.includes(body.pid)) { ids.push(body.pid); await this.ctx.storage.put("registered_ids", ids); }
+      const onlineMap = await this.ctx.storage.get("online_map") || {};
+      if (body.online === false) delete onlineMap[body.pid];
+      else onlineMap[body.pid] = { pid: body.pid, name: body.name.trim().slice(0,18), lastSeen: Date.now() };
+      await this.ctx.storage.put("online_map", onlineMap);
+      return Response.json({ ok: true, registered: ids.length });
+    }
     if (url.pathname === "/profile" && request.method === "GET") {
       const lobby = env.LOBBY.get(env.LOBBY.idFromName("public-rooms"));
       const response = await lobby.fetch("https://lobby.internal/profile?pid=" + encodeURIComponent(url.searchParams.get("pid") || ""));
