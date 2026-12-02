@@ -1,4 +1,4 @@
-const CACHE="raspisnoy-poker-shell-v12";
+const CACHE="raspisnoy-poker-shell-v13";
 const ROOT="/raspisnoy-poker/";
 const FILES=[ROOT,ROOT+"manifest.webmanifest",ROOT+"icon.svg"];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(FILES)).then(()=>self.skipWaiting())));
