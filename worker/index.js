@@ -12,9 +12,19 @@ function safeCode(value) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
+    const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type" };
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
     if (url.pathname === "/rooms" && request.method === "GET") { const lobby = env.LOBBY.get(env.LOBBY.idFromName("public-rooms")); const response = await lobby.fetch("https://lobby.internal/list"); return new Response(await response.text(), { status: response.status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } }); }
+    if (url.pathname === "/profile" && request.method === "GET") {
+      const lobby = env.LOBBY.get(env.LOBBY.idFromName("public-rooms"));
+      const response = await lobby.fetch("https://lobby.internal/profile?pid=" + encodeURIComponent(url.searchParams.get("pid") || ""));
+      return new Response(await response.text(), { status: response.status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+    }
+    if (url.pathname === "/record" && request.method === "POST") {
+      const lobby = env.LOBBY.get(env.LOBBY.idFromName("public-rooms"));
+      const response = await lobby.fetch("https://lobby.internal/record", { method: "POST", body: await request.text(), headers: { "Content-Type": "application/json" } });
+      return new Response(await response.text(), { status: response.status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+    }
     if (url.pathname === "/health") {
       return Response.json({ ok: true, service: "raspisnoy-poker-realtime" }, { headers: cors });
     }
@@ -40,6 +50,37 @@ export default {
 export class Lobby extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
+    if (url.pathname === "/profile" && request.method === "GET") {
+      const pid = new URL(request.url).searchParams.get("pid") || "";
+      if (!/^[a-f0-9-]{24,64}$/i.test(pid)) return Response.json({ error: "Invalid profile" }, { status: 400 });
+      const stats = await this.ctx.storage.get("profile:" + pid) || { games: 0, wins: 0, losses: 0, draws: 0, pointsWon: 0, pointsLost: 0, netPoints: 0 };
+      return Response.json(stats, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (url.pathname === "/record" && request.method === "POST") {
+      const body = await request.json().catch(() => null);
+      if (!body || typeof body.gameId !== "string" || !Array.isArray(body.players)) return Response.json({ error: "Invalid result" }, { status: 400 });
+      const clean = body.players.filter(p => p && /^[a-f0-9-]{24,64}$/i.test(p.id || "") && Number.isFinite(Number(p.score)));
+      if (!clean.length || clean.length > 4) return Response.json({ error: "Invalid players" }, { status: 400 });
+      const max = Math.max(...clean.map(p => Number(p.score)));
+      const tied = clean.filter(p => Number(p.score) === max).length > 1;
+      for (const p of clean) {
+        const key = "profile:" + p.id;
+        const stats = await this.ctx.storage.get(key) || { games: 0, wins: 0, losses: 0, draws: 0, pointsWon: 0, pointsLost: 0, netPoints: 0, recentGames: [] };
+        if ((stats.recentGames || []).includes(body.gameId)) continue;
+        const score = Math.trunc(Number(p.score));
+        stats.games++;
+        if (score === max && tied) stats.draws++;
+        else if (score === max) stats.wins++;
+        else stats.losses++;
+        stats.pointsWon += Math.max(0, score);
+        stats.pointsLost += Math.max(0, -score);
+        stats.netPoints += score;
+        stats.recentGames = [...(stats.recentGames || []), body.gameId].slice(-100);
+        stats.playerName = String(p.name || "Игрок").slice(0, 18);
+        await this.ctx.storage.put(key, stats);
+      }
+      return Response.json({ ok: true });
+    }
     if (url.pathname === "/list") {
       const entries = await this.ctx.storage.list({ prefix: "room:" });
       const rooms = []; const now = Date.now();
@@ -102,6 +143,8 @@ export class GameRoom extends DurableObject {
     const name = (url.searchParams.get("name") || "").trim().slice(0, 18);
     const allowedAvatars = ["😀","😎","🤠","🥷","🦊","🐼","🐯","🐸","🐵","👑","🃏","🐺"];
     const avatar = allowedAvatars.includes(url.searchParams.get("avatar")) ? url.searchParams.get("avatar") : "😀";
+    const playerId = (url.searchParams.get("pid") || "").slice(0, 64);
+    if (!/^[a-f0-9-]{24,64}$/i.test(playerId)) return new Response("Invalid player profile", { status: 400 });
     if (role !== "host" && role !== "join") return new Response("Invalid role", { status: 400 });
     if (!name) return new Response("Player name required", { status: 400 });
 
@@ -116,7 +159,7 @@ export class GameRoom extends DurableObject {
         }
         meta = {
           players: Array.from({ length: 4 }, (_, seat) => ({
-            seat, name: seat === 0 ? name : "", avatar: seat === 0 ? avatar : "😀", online: seat === 0
+            seat, name: seat === 0 ? name : "", avatar: seat === 0 ? avatar : "😀", playerId: seat === 0 ? playerId : "", online: seat === 0
           })),
           createdAt: meta?.createdAt || Date.now(), code: url.pathname.split("/").pop(), owner: name
         };
@@ -127,30 +170,39 @@ export class GameRoom extends DurableObject {
           throw new Error("Комната не найдена или ведущий не в сети.");
         }
         const currentState = await this.ctx.storage.get("state");
-        if (currentState?.phase && currentState.phase !== "lobby") throw new Error("Игра уже началась, вход закрыт.");
-        // Reserve seats under a per-room admission lock so simultaneous joins
-        // cannot both receive the same seat.
-        const occupied = new Set(
-          this.ctx.getWebSockets("player")
-            .filter((ws) => ws.readyState === WebSocket.OPEN)
-            .map((ws) => ws.deserializeAttachment()?.seat)
-            .filter((seat) => Number.isInteger(seat) && seat >= 1 && seat <= 3)
-        );
-        for (let candidate = 1; candidate <= 3; candidate++) {
-          if (meta.players?.[candidate]?.bot) occupied.add(candidate);
+        const returningSeat = (meta.players || []).findIndex((p, i) => i > 0 && p?.playerId === playerId);
+        if (returningSeat > 0) {
+          assignedSeat = returningSeat;
+          for (const oldSocket of this.ctx.getWebSockets("player")) {
+            const oldInfo = oldSocket.deserializeAttachment() || {};
+            if (oldInfo.seat === returningSeat) { try { oldSocket.close(4001, "Reconnected on another device/tab"); } catch {} }
+          }
+          meta.players[returningSeat] = { ...meta.players[returningSeat], seat: returningSeat, name, avatar, playerId, online: true, bot: false };
+          await this.ctx.storage.put("meta", meta);
+        } else {
+          if (currentState?.phase && currentState.phase !== "lobby") throw new Error("Игра уже началась. Войти во время партии может только игрок со своего сохранённого профиля.");
+          const occupied = new Set(
+            this.ctx.getWebSockets("player")
+              .filter((ws) => ws.readyState === WebSocket.OPEN)
+              .map((ws) => ws.deserializeAttachment()?.seat)
+              .filter((seat) => Number.isInteger(seat) && seat >= 1 && seat <= 3)
+          );
+          for (let candidate = 1; candidate <= 3; candidate++) {
+            if (meta.players?.[candidate]?.name) occupied.add(candidate);
+          }
+          const seat = [1, 2, 3].find((candidate) => !occupied.has(candidate));
+          if (seat === undefined) throw new Error("В комнате нет свободных мест.");
+          assignedSeat = seat;
+          meta.players[seat] = { seat, name, avatar, playerId, online: true, bot: false };
+          await this.ctx.storage.put("meta", meta);
         }
-        const seat = [1, 2, 3].find((candidate) => !occupied.has(candidate));
-        if (seat === undefined) throw new Error("В комнате нет свободных мест.");
-        assignedSeat = seat;
-        meta.players[seat] = { seat, name, avatar, online: true };
-        await this.ctx.storage.put("meta", meta);
       }
 
       const pair = new WebSocketPair();
       const [client, server] = Object.values(pair);
       const seat = assignedSeat;
       this.ctx.acceptWebSocket(server, [role === "host" ? "host" : "player"]);
-      server.serializeAttachment({ role, seat, name, avatar });
+      server.serializeAttachment({ role, seat, name, avatar, playerId });
       // The client confirms the WebSocket is open with a hello message.
       return { client, server, seat };
       });
@@ -175,7 +227,7 @@ export class GameRoom extends DurableObject {
       const state = await this.ctx.storage.get("state");
       if (state) reply(server, { type: "view", view: this.viewFor(state, seat) });
       const host = this.ctx.getWebSockets("host")[0];
-      if (host) reply(host, { type: "peer_joined", seat, name, avatar });
+      if (host) reply(host, { type: (await this.ctx.storage.get("state"))?.phase && (await this.ctx.storage.get("state")).phase !== "lobby" ? "peer_reconnected" : "peer_joined", seat, name, avatar, playerId });
     }
     return new Response(null, { status: 101, webSocket: client });
   }
@@ -220,7 +272,7 @@ export class GameRoom extends DurableObject {
         const meta = await this.ctx.storage.get("meta");
         if (meta && Array.isArray(data.state.players)) {
           meta.players = data.state.players.map((p, seat) => ({
-            seat, name: p?.name || "", avatar: p?.avatar || "😀", online: !!p?.online, bot: !!p?.bot
+            seat, name: p?.name || "", avatar: p?.avatar || "😀", playerId: p?.playerId || meta.players?.[seat]?.playerId || "", online: !!p?.online, bot: !!p?.bot
           }));
           meta.mode = data.state.mode; meta.phase = data.state.phase;
           await this.ctx.storage.put("meta", meta);
@@ -245,7 +297,7 @@ export class GameRoom extends DurableObject {
     if (info.role === "join" && Number.isInteger(info.seat)) {
       const meta = await this.ctx.storage.get("meta");
       if (meta?.players?.[info.seat]) {
-        meta.players[info.seat] = { seat: info.seat, name: "", online: false };
+        meta.players[info.seat] = { ...meta.players[info.seat], seat: info.seat, online: false, bot: true };
         await this.ctx.storage.put("meta", meta);
         await this.updateDirectory(meta, await this.ctx.storage.get("state"));
       }
