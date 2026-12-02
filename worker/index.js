@@ -310,7 +310,9 @@ export class GameRoom extends DurableObject {
 
   viewFor(state, seat) {
     const view = structuredClone(state);
-    view.hands = view.hands.map((hand, i) => i === seat ? hand : []);
+    view.handCounts = (state.hands || []).map(hand => Array.isArray(hand) ? hand.length : 0);
+    view.hands = (state.hands || []).map((hand, i) => i === seat ? hand : []);
+    if (view.turn !== seat) view.darkPeek = null;
     view.mySeat = seat;
     return view;
   }
