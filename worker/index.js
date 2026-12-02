@@ -320,7 +320,11 @@ export class GameRoom extends DurableObject {
     // Joiners can request an authoritative snapshot if a mobile WebView misses a pushed frame.
     if (data.type === "sync_state" && attachment.role === "join") {
       const current = await this.ctx.storage.get("state");
-      if (current) reply(ws, { type: "view", view: this.viewFor(current, attachment.seat) });
+      if (current) {
+        const view = this.viewFor(current, attachment.seat);
+        reply(ws, { type: "view", view });
+        if (current.phase !== "lobby") reply(ws, { type: "game_started", view });
+      }
       return;
     }
     if (data.type === "chat_send") {
@@ -362,7 +366,9 @@ export class GameRoom extends DurableObject {
             if (socket.readyState !== WebSocket.OPEN) continue;
             const info = socket.deserializeAttachment() || {};
             if (Number.isInteger(info.seat)) {
-              reply(socket, { type: "view", view: this.viewFor(nextState, info.seat) });
+              const view = this.viewFor(nextState, info.seat);
+              reply(socket, { type: "view", view });
+              if (nextState.phase !== "lobby") reply(socket, { type: "game_started", view });
             }
           }
           const meta = await this.ctx.storage.get("meta");
