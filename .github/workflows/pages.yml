@@ -40,3 +40,5 @@ jobs:
         uses: actions/deploy-pages@v4
         with:
           artifact_name: github-pages-${{ github.run_id }}
+
+# Re-deploy after room-connection diagnostics update.
