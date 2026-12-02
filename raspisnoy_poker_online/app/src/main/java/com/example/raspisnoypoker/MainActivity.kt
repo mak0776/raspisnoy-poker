@@ -1,7 +1,11 @@
 package com.example.raspisnoypoker
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import android.webkit.PermissionRequest
 import androidx.activity.ComponentActivity
+import androidx.core.content.ContextCompat
 import android.os.Bundle
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -11,6 +15,8 @@ import android.view.WindowManager
 
 class MainActivity : ComponentActivity() {
     private lateinit var gameView: WebView
+    private var pendingAudioRequest: PermissionRequest? = null
+    private val audioPermissionRequestCode = 1001
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -27,7 +33,30 @@ class MainActivity : ComponentActivity() {
         gameView.settings.javaScriptCanOpenWindowsAutomatically = true
         gameView.settings.mediaPlaybackRequiresUserGesture = false
         gameView.webViewClient = WebViewClient()
-        gameView.webChromeClient = WebChromeClient()
+        gameView.webChromeClient = object : WebChromeClient() {
+            override fun onPermissionRequest(request: PermissionRequest) {
+                runOnUiThread {
+                    val trustedHost = request.origin.host == "mak0776.github.io"
+                    val wantsAudio = request.resources.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)
+                    if (!trustedHost || !wantsAudio) {
+                        request.deny()
+                        return@runOnUiThread
+                    }
+
+                    if (ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                        request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                    } else {
+                        pendingAudioRequest?.deny()
+                        pendingAudioRequest = request
+                        requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), audioPermissionRequestCode)
+                    }
+                }
+            }
+
+            override fun onPermissionRequestCanceled(request: PermissionRequest) {
+                if (pendingAudioRequest == request) pendingAudioRequest = null
+            }
+        }
         gameView.isFocusable = true
         gameView.isFocusableInTouchMode = true
         gameView.overScrollMode = View.OVER_SCROLL_NEVER
@@ -46,12 +75,30 @@ class MainActivity : ComponentActivity() {
         })
     }
 
+    @Deprecated("Deprecated in Java")
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == audioPermissionRequestCode) {
+            val request = pendingAudioRequest
+            pendingAudioRequest = null
+            if (request != null) {
+                if (grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+                    request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE))
+                } else {
+                    request.deny()
+                }
+            }
+        }
+    }
+
     override fun onSaveInstanceState(outState: Bundle) {
         gameView.saveState(outState)
         super.onSaveInstanceState(outState)
     }
 
     override fun onDestroy() {
+        pendingAudioRequest?.deny()
+        pendingAudioRequest = null
         gameView.destroy()
         super.onDestroy()
     }
