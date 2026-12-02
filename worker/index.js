@@ -321,12 +321,12 @@ export class GameRoom extends DurableObject {
       const text = typeof data.text === "string" ? data.text.slice(0, 220).trim() : "";
       const allowedStickers = ["😂","🤣","🤡","🙈","🐒","🃏","🥳","💩"];
       const sticker = typeof data.sticker === "string" && allowedStickers.includes(data.sticker) ? data.sticker : "";
-      const audio = typeof data.audio === "string" && /^data:audio\/(webm|ogg|mp4);base64,/.test(data.audio) && data.audio.length <= 125000 ? data.audio : "";
+      const audio = typeof data.audio === "string" && /^data:audio\/(webm|ogg|mp4);base64,/.test(data.audio) && data.audio.length <= 260000 ? data.audio : "";
       if (!text && !sticker && !audio) return;
       const chat = await this.ctx.storage.get("chat") || [];
       const message = { id: crypto.randomUUID(), seat: attachment.seat, name: attachment.name || "Игрок", avatar: attachment.avatar || "😀", text, sticker, audio, time: Date.now() };
       chat.push(message);
-      while (chat.length > 100 || JSON.stringify(chat).length > 1400000) chat.shift();
+      while (chat.length > 100 || JSON.stringify(chat).length > 2200000) chat.shift();
       await this.ctx.storage.put("chat", chat);
       const targets = [...this.ctx.getWebSockets("host"), ...this.ctx.getWebSockets("player")];
       for (const target of targets) if (target !== ws) reply(target, { type: "chat_message", message });
