@@ -312,6 +312,11 @@ export class GameRoom extends DurableObject {
       for (const target of targets) if (target !== ws) reply(target, { type: "chat_message", message });
       return;
     }
+    if (attachment.role === "host" && data.type === "heartbeat") {
+      const meta = await this.ctx.storage.get("meta");
+      if (meta) await this.updateDirectory(meta, await this.ctx.storage.get("state"));
+      return;
+    }
     if (attachment.role === "host") {
       if (data.type === "state" && data.state) {
         await this.ctx.storage.put("state", data.state);
