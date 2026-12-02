@@ -350,9 +350,15 @@ export class GameRoom extends DurableObject {
           await this.ctx.storage.put("meta", meta);
           await this.updateDirectory(meta, data.state);
         }
-        for (const socket of this.ctx.getWebSockets("player")) {
+        // Fan out the updated table view to every live joined player.
+        // Socket attachments are authoritative even if a hibernated socket's
+        // tag index is stale or incomplete.
+        for (const socket of this.ctx.getWebSockets()) {
+          if (socket.readyState !== WebSocket.OPEN) continue;
           const info = socket.deserializeAttachment() || {};
-          if (Number.isInteger(info.seat)) reply(socket, { type: "view", view: this.viewFor(data.state, info.seat) });
+          if (info.role === "join" && Number.isInteger(info.seat)) {
+            reply(socket, { type: "view", view: this.viewFor(data.state, info.seat) });
+          }
         }
       } else if (data.type === "host_message") {
         const message = data.message;
