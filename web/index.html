@@ -970,6 +970,13 @@ async function checkRealtime(role){
   if(!response.ok)throw new Error("Сервер отвечает с ошибкой HTTP "+response.status+".");
   const data=await response.json();
   if(!data?.ok)throw new Error("Сервер комнат запущен, но проверка доступности не пройдена.");
+  if(role==="join"){
+   const roomResponse=await fetch(REALTIME_HTTP_URL+"/check/"+encodeURIComponent(roomCode),{method:"GET",cache:"no-store",signal:controller.signal});
+   if(!roomResponse.ok)throw new Error("Проверка комнаты завершилась с HTTP "+roomResponse.status+".");
+   const roomInfo=await roomResponse.json();
+   if(!roomInfo?.ok)throw new Error(roomInfo?.reason||"Комната недоступна. Проверьте код и подключение ведущего.");
+   if(Number(roomInfo.freeSeats)<=0)throw new Error("В комнате нет свободных мест. Попросите ведущего освободить место.");
+  }
   return true;
  }catch(e){
   if(e?.name==="AbortError")throw new Error("Сервер комнат не ответил на проверку за 7 секунд.");
@@ -1006,7 +1013,7 @@ function openRealtime(role){
     catch(e){console.warn("Не удалось отправить hello:",e)}
     finish();
    };
-   socket.onerror=()=>{if(!settled)finish(new Error("Не удалось подключиться к серверу комнат. Проверьте доступность сервера."));};
+   socket.onerror=()=>{if(!settled)finish(new Error("HTTPS-сервер доступен, но WebSocket-соединение не установлено. Проверьте интернет у ведущего и игроков; попробуйте открыть игру в Chrome."));};
    socket.onclose=e=>{
     if(!settled)finish(new Error("WebSocket закрыт (код "+(e?.code??"неизвестен")+")"+(e?.reason?": "+e.reason:". Сервер отклонил соединение.")));
     else if(roomState&&opened)msg("Соединение с сервером потеряно. Обновите страницу для повторной попытки.");
