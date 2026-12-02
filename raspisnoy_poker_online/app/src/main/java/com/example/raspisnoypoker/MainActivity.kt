@@ -1,7 +1,7 @@
 package com.example.raspisnoypoker
 
 import android.annotation.SuppressLint
-import android.app.Activity
+import androidx.activity.ComponentActivity
 import android.os.Bundle
 import android.webkit.WebChromeClient
 import android.webkit.WebView
@@ -9,7 +9,7 @@ import android.webkit.WebViewClient
 import android.view.View
 import android.view.WindowManager
 
-class MainActivity : Activity() {
+class MainActivity : ComponentActivity() {
     private lateinit var gameView: WebView
 
     @SuppressLint("SetJavaScriptEnabled")
