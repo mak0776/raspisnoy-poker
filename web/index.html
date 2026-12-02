@@ -961,29 +961,9 @@ function handleServerMessage(data){
  if(data.type==="error"){msg(data.message||"Ошибка сервера.");}
 }
 async function checkRealtime(role){
- // Check that the realtime Worker is reachable before opening the room socket.
- const controller=new AbortController();
- const timer=setTimeout(()=>controller.abort(),7000);
- try{
-  const response=await fetch(REALTIME_HTTP_URL+"/health?ts="+Date.now(),{
-   method:"GET",cache:"no-store",signal:controller.signal
-  });
-  if(!response.ok)throw new Error("Сервер отвечает с ошибкой HTTP "+response.status+".");
-  const data=await response.json();
-  if(!data?.ok)throw new Error("Сервер комнат запущен, но проверка доступности не пройдена.");
-  if(role==="join"){
-   const roomResponse=await fetch(REALTIME_HTTP_URL+"/check/"+encodeURIComponent(roomCode),{method:"GET",cache:"no-store",signal:controller.signal});
-   if(!roomResponse.ok)throw new Error("Проверка комнаты завершилась с HTTP "+roomResponse.status+".");
-   const roomInfo=await roomResponse.json();
-   if(!roomInfo?.ok)throw new Error(roomInfo?.reason||"Комната недоступна. Проверьте код и подключение ведущего.");
-   if(Number(roomInfo.freeSeats)<=0)throw new Error("В комнате нет свободных мест. Попросите ведущего освободить место.");
-  }
-  return true;
- }catch(e){
-  if(e?.name==="AbortError")throw new Error("Сервер комнат не ответил на проверку за 7 секунд.");
-  if(e instanceof TypeError)throw new Error("Не удалось достучаться до сервера комнат по HTTPS. Возможно, сервер недоступен или соединение блокирует сеть.");
-  throw e;
- }finally{clearTimeout(timer);}
+ // Do not block room admission on an HTTP preflight. The WebSocket handshake
+ // itself validates the room and returns the precise server-side error.
+ return true;
 }
 function openRealtime(role){
  return new Promise((resolve,reject)=>{
