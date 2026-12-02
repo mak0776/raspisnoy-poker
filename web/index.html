@@ -841,6 +841,44 @@ button:focus-visible,.seat-card:focus-visible{outline:3px solid #ffe6a1;outline-
   #gameSeats .seat-hand .seat-card .face-art{inset:16px 3px!important}
   #gameSeats .seat-hand .seat-card .face-art b{font-size:24px!important}
 }
+
+/* Final correction: enlarge ONLY cards still held by players. Never style .playcard. */
+@media(max-width:760px){
+  #gameSeats .seat-hand .seat-card,
+  #gameSeats .seat-hand .back-card{
+    width:72px!important;min-width:72px!important;max-width:72px!important;
+    flex:0 0 72px!important;height:106px!important;min-height:106px!important;
+    margin-left:-31px!important;border-radius:9px!important;
+  }
+  #gameSeats .seat-hand .seat-card:first-child,
+  #gameSeats .seat-hand .back-card:first-child{margin-left:0!important}
+  #gameSeats .seat:nth-child(1) .seat-hand{transform:translateY(-50%) rotate(-90deg) scale(1)!important}
+  #gameSeats .seat:nth-child(2) .seat-hand{transform:translateX(-50%) scale(1)!important}
+  #gameSeats .seat:nth-child(3) .seat-hand{transform:translateY(-50%) rotate(90deg) scale(1)!important}
+  #gameSeats .seat:nth-child(4) .seat-hand{transform:translateX(-50%) scale(1)!important}
+  #gameSeats .seat-hand .seat-card .card-corner{font-size:14px!important}
+  #gameSeats .seat-hand .seat-card .card-corner i{font-size:12px!important}
+  #gameSeats .seat-hand .seat-card .pip-art{inset:21px 4px!important}
+  #gameSeats .seat-hand .seat-card .pip-art i{font-size:14px!important}
+  #gameSeats .seat-hand .seat-card .pip-art .ace-pip{font-size:32px!important}
+  #gameSeats .seat-hand .seat-card .face-art{inset:20px 4px!important}
+  #gameSeats .seat-hand .seat-card .face-art b{font-size:32px!important}
+}
+@media(max-width:430px){
+  #gameSeats .seat-hand .seat-card,
+  #gameSeats .seat-hand .back-card{
+    width:64px!important;min-width:64px!important;max-width:64px!important;
+    flex:0 0 64px!important;height:94px!important;min-height:94px!important;
+    margin-left:-28px!important;
+  }
+  #gameSeats .seat-hand .seat-card .card-corner{font-size:12px!important}
+  #gameSeats .seat-hand .seat-card .pip-art{inset:18px 3px!important}
+  #gameSeats .seat-hand .seat-card .pip-art i{font-size:11px!important}
+  #gameSeats .seat-hand .seat-card .pip-art .ace-pip{font-size:27px!important}
+  #gameSeats .seat-hand .seat-card .face-art{inset:17px 3px!important}
+  #gameSeats .seat-hand .seat-card .face-art b{font-size:27px!important}
+}
+/* Played cards in #trickArea use .playcard and are intentionally unchanged. */
 </style></head><body><main class="wrap"><header class="brand"><h1>♠ РАСПИСНОЙ ПОКЕР ♣</h1><p>Четыре игрока · одна комната · общая игра</p></header><div id="communityStats" class="community-stats" aria-live="polite"><div><b id="registeredCount">—</b><span>Зарегистрировано</span></div><i></i><div><b id="onlineCount">—</b><span>Сейчас онлайн</span></div></div>
 <section id="home" class="panel"><div class="topline"><h2 class="section-title">Играть</h2><button id="profileOpen" class="secondary" type="button">👤 Профиль</button></div><div class="row"><button id="createBtn">＋ Создать комнату</button></div><div style="height:14px"></div><label class="muted">Войти по коду комнаты</label><div class="row"><input id="roomCodeInput" class="grow" maxlength="6" placeholder="6 символов" autocapitalize="characters"><button id="joinBtn" class="secondary">Войти</button></div><div id="homeMsg" class="status hidden"></div></section><section id="publicRooms" class="panel"><div class="topline"><h2 class="section-title">Открытые комнаты</h2><button id="refreshRooms" class="secondary">Обновить</button></div><div class="muted" id="roomsUpdated">Список обновляется автоматически</div><div id="roomsList" style="display:grid;gap:10px;margin-top:12px"><div class="status">Загружаем комнаты…</div></div></section>
 <section id="room" class="hidden"><div class="panel"><div class="topline"><div><div class="muted">Комната</div><div style="font-size:28px;color:var(--gold);font-weight:850;letter-spacing:.12em" id="roomCode"></div></div><div class="actions"><button id="copyBtn" class="secondary">Скопировать код</button><button id="leaveBtn" class="danger">Выйти</button></div></div><p class="muted" id="roomHint">Отправьте код трём друзьям.</p><div class="seats" id="seats"></div></div>
