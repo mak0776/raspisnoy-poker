@@ -175,7 +175,7 @@ export class GameRoom extends DurableObject {
           assignedSeat = returningSeat;
           for (const oldSocket of this.ctx.getWebSockets("player")) {
             const oldInfo = oldSocket.deserializeAttachment() || {};
-            if (oldInfo.seat === returningSeat) { try { oldSocket.close(4001, "Reconnected on another device/tab"); } catch {} }
+            if (oldInfo.seat === returningSeat) { try { oldSocket.serializeAttachment({ ...oldInfo, replaced: true }); oldSocket.close(4001, "Reconnected on another device/tab"); } catch {} }
           }
           meta.players[returningSeat] = { ...meta.players[returningSeat], seat: returningSeat, name, avatar, playerId, online: true, bot: false };
           await this.ctx.storage.put("meta", meta);
@@ -294,7 +294,7 @@ export class GameRoom extends DurableObject {
 
   async webSocketClose(ws) {
     const info = ws.deserializeAttachment() || {};
-    if (info.role === "join" && Number.isInteger(info.seat)) {
+    if (info.role === "join" && !info.replaced && Number.isInteger(info.seat)) {
       const meta = await this.ctx.storage.get("meta");
       if (meta?.players?.[info.seat]) {
         meta.players[info.seat] = { ...meta.players[info.seat], seat: info.seat, online: false, bot: true };
