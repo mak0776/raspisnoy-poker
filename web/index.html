@@ -641,13 +641,20 @@ MODES.forEach((m,i)=>{const o=document.createElement("option");o.value=i;o.textC
 function msg(t){$("homeMsg").textContent=t;$("homeMsg").classList.remove("hidden")}
 
 async function sendPresence(online=true){
- if(!name)return;
- try{await fetch(REALTIME_HTTP_URL+"/presence",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pid:playerId,name,online}),keepalive:!online,cache:"no-store"})}catch(e){}
+ const currentName=String(name||localStorage.getItem("rp_player_name")||"").trim().slice(0,18);
+ if(!currentName)return;
+ name=currentName;
+ try{
+  const response=await fetch(REALTIME_HTTP_URL+"/presence",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pid:playerId,name:currentName,online}),keepalive:!online,cache:"no-store"});
+  if(!response.ok)throw new Error("presence POST "+response.status);
+  const result=await response.json();if(!result.ok)throw new Error("presence rejected");
+  refreshCommunityStats();
+ }catch(e){console.warn("Presence update failed",e)}
 }
 async function refreshCommunityStats(){
- try{const r=await fetch(REALTIME_HTTP_URL+"/presence?ts="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error("presence");const d=await r.json();$("registeredCount").textContent=Number(d.registered||0).toLocaleString("ru-RU");$("onlineCount").textContent=Number(d.online||0).toLocaleString("ru-RU")}catch(e){$("registeredCount").textContent="—";$("onlineCount").textContent="—"}
+ try{const r=await fetch(REALTIME_HTTP_URL+"/presence?ts="+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error("presence GET "+r.status);const d=await r.json();if(!Number.isFinite(Number(d.registered))||!Number.isFinite(Number(d.online)))throw new Error("Invalid presence response");$("registeredCount").textContent=Number(d.registered).toLocaleString("ru-RU");$("onlineCount").textContent=Number(d.online).toLocaleString("ru-RU")}catch(e){$("registeredCount").textContent="—";$("onlineCount").textContent="—";console.warn("Presence stats failed",e)}
 }
-if(name)sendPresence(true);refreshCommunityStats();setInterval(()=>{if(name)sendPresence(true);refreshCommunityStats()},20000);window.addEventListener("pagehide",()=>sendPresence(false));
+if(name||localStorage.getItem("rp_player_name"))sendPresence(true);refreshCommunityStats();setInterval(()=>{sendPresence(true);refreshCommunityStats()},10000);window.addEventListener("focus",()=>sendPresence(true));document.addEventListener("visibilitychange",()=>{if(!document.hidden)sendPresence(true)});window.addEventListener("pagehide",()=>sendPresence(false));
 async function refreshPublicRooms(){
  const box=$("roomsList");if(!box)return;
  try{
