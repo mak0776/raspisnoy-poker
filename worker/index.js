@@ -206,6 +206,8 @@ export class GameRoom extends DurableObject {
           if (assignedSeat < 0) throw new Error("Ваш профиль не найден среди игроков этой партии.");
           meta.players[assignedSeat] = { ...meta.players[assignedSeat], seat: assignedSeat, name, avatar, playerId, online: true, bot: false };
           meta.owner = name;
+          state.hostSeat = assignedSeat;
+          await this.ctx.storage.put("state", state);
           await this.ctx.storage.put("meta", meta);
           for (const oldSocket of this.ctx.getWebSockets("player")) {
             const oldInfo = oldSocket.deserializeAttachment() || {};
@@ -337,6 +339,7 @@ export class GameRoom extends DurableObject {
     }
     if (attachment.role === "host") {
       if (data.type === "state" && data.state) {
+        data.state.hostSeat = attachment.seat;
         await this.ctx.storage.put("state", data.state);
         const meta = await this.ctx.storage.get("meta");
         if (meta && Array.isArray(data.state.players)) {
@@ -389,6 +392,7 @@ export class GameRoom extends DurableObject {
       }
       if (state?.players?.[info.seat]) {
         state.players[info.seat] = { ...state.players[info.seat], online: false, bot: true, ready: false };
+        state.hostSeat = -1;
         await this.ctx.storage.put("state", state);
       }
       if (meta) await this.updateDirectory(meta, state);
