@@ -965,8 +965,18 @@ function handleServerMessage(data){
  if(data.type==="table_reaction"){playTableReaction(data);setHookahGift(data);return;}
   if(data.type==="gift_state"){for(const [seat,gift] of Object.entries(data.gifts||{}))if(gift?.expiresAt>Date.now()&&(!activeGifts[seat]||Number(gift.expiresAt)>Number(activeGifts[seat].expiresAt)))activeGifts[seat]=gift;renderSeatGifts();return;}
  if((data.type==="view"||data.type==="game_started")&&!host){
-  if(data.view){roomState=data.view;render();}
-  if(data.type==="game_started"){$("homeMsg").classList.add("hidden");$("lobby").classList.add("hidden");$("game").classList.remove("hidden");}
+  if(data.view){
+   roomState=data.view;
+   // Switch the screen before drawing the detailed table. A rendering error
+   // must never leave a player visually stuck in the lobby after the server
+   // has already advanced the room into a game phase.
+   const inLobby=data.view.phase==="lobby";
+   $("homeMsg").classList.add("hidden");
+   $("lobby").classList.toggle("hidden",!inLobby);
+   $("game").classList.toggle("hidden",inLobby);
+   $("sectionIntro").classList.toggle("hidden",data.view.phase!=="section_intro");
+   try{render();}catch(err){console.error("Remote table render failed:",err);}
+  }
   return;
  }
  if(data.type==="state_saved"&&host){return;}
