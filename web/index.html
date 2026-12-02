@@ -964,7 +964,11 @@ function handleServerMessage(data){
  if(data.type==="action"&&host){handleAction(data.seat,data.action);return;}
  if(data.type==="table_reaction"){playTableReaction(data);setHookahGift(data);return;}
   if(data.type==="gift_state"){for(const [seat,gift] of Object.entries(data.gifts||{}))if(gift?.expiresAt>Date.now()&&(!activeGifts[seat]||Number(gift.expiresAt)>Number(activeGifts[seat].expiresAt)))activeGifts[seat]=gift;renderSeatGifts();return;}
- if(data.type==="view"&&!host){roomState=data.view;render();return;}
+ if((data.type==="view"||data.type==="game_started")&&!host){
+  if(data.view){roomState=data.view;render();}
+  if(data.type==="game_started"){$("homeMsg").classList.add("hidden");$("lobby").classList.add("hidden");$("game").classList.remove("hidden");}
+  return;
+ }
  if(data.type==="state_saved"&&host){return;}
  if(data.type==="error"){msg(data.message||"Ошибка сервера.");}
 }
