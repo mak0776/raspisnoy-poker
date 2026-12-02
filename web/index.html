@@ -766,6 +766,41 @@ button:focus-visible,.seat-card:focus-visible{outline:3px solid #ffe6a1;outline-
   #gameSeats .seat-hand .seat-card .face-art b{font-size:22px!important}
 }
 
+
+/* Larger cards in players' hands only. Played table cards (.playcard) are not affected. */
+#handArea .cards{
+  display:flex!important;flex-wrap:nowrap!important;justify-content:flex-start!important;
+  gap:8px!important;overflow-x:auto!important;overflow-y:hidden!important;
+  padding:14px 5px 18px!important;scrollbar-width:thin;
+}
+#handArea .card{
+  width:78px!important;min-width:78px!important;max-width:78px!important;
+  height:116px!important;flex:0 0 78px!important;padding:8px!important;
+}
+#handArea .card .big{font-size:38px!important}
+#handArea .card small{font-size:13px!important}
+@media(max-width:760px){
+  #handArea .cards{gap:7px!important;padding:14px 4px 18px!important}
+  #handArea .card{
+    width:64px!important;min-width:64px!important;max-width:64px!important;
+    height:96px!important;flex:0 0 64px!important;padding:6px!important;
+  }
+  #handArea .card .big{font-size:32px!important}
+  #handArea .card small{font-size:11px!important}
+}
+@media(max-width:430px){
+  #handArea .card{
+    width:60px!important;min-width:60px!important;max-width:60px!important;
+    height:90px!important;flex:0 0 60px!important;padding:5px!important;
+  }
+  #handArea .card .big{font-size:29px!important}
+  #handArea .card small{font-size:10px!important}
+  #gameSeats .seat-hand .seat-card,
+  #gameSeats .seat-hand .back-card{
+    width:58px!important;flex-basis:58px!important;height:86px!important;
+    margin-left:-21px!important;
+  }
+}
 </style></head><body><main class="wrap"><header class="brand"><h1>♠ РАСПИСНОЙ ПОКЕР ♣</h1><p>Четыре игрока · одна комната · общая игра</p></header><div id="communityStats" class="community-stats" aria-live="polite"><div><b id="registeredCount">—</b><span>Зарегистрировано</span></div><i></i><div><b id="onlineCount">—</b><span>Сейчас онлайн</span></div></div>
 <section id="home" class="panel"><div class="topline"><h2 class="section-title">Играть</h2><button id="profileOpen" class="secondary" type="button">👤 Профиль</button></div><div class="row"><button id="createBtn">＋ Создать комнату</button></div><div style="height:14px"></div><label class="muted">Войти по коду комнаты</label><div class="row"><input id="roomCodeInput" class="grow" maxlength="6" placeholder="6 символов" autocapitalize="characters"><button id="joinBtn" class="secondary">Войти</button></div><div id="homeMsg" class="status hidden"></div></section><section id="publicRooms" class="panel"><div class="topline"><h2 class="section-title">Открытые комнаты</h2><button id="refreshRooms" class="secondary">Обновить</button></div><div class="muted" id="roomsUpdated">Список обновляется автоматически</div><div id="roomsList" style="display:grid;gap:10px;margin-top:12px"><div class="status">Загружаем комнаты…</div></div></section>
 <section id="room" class="hidden"><div class="panel"><div class="topline"><div><div class="muted">Комната</div><div style="font-size:28px;color:var(--gold);font-weight:850;letter-spacing:.12em" id="roomCode"></div></div><div class="actions"><button id="copyBtn" class="secondary">Скопировать код</button><button id="leaveBtn" class="danger">Выйти</button></div></div><p class="muted" id="roomHint">Отправьте код трём друзьям.</p><div class="seats" id="seats"></div></div>
