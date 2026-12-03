@@ -1610,7 +1610,7 @@ $("voiceRecord").onclick=async()=>{
   const reason=name==="NotAllowedError"?"Android не разрешил доступ к микрофону. Проверьте разрешение приложения.":name==="NotFoundError"?"Android не обнаружил микрофон.":name==="NotReadableError"?"WebView получил доступ, но Android не смог открыть аудиоустройство (NotReadableError). Перезапустите приложение и проверьте системный переключатель доступа к микрофону.":name==="OverconstrainedError"?"Устройство не поддержало настройки микрофона. Попробуйте ещё раз.":"Ошибка микрофона ("+name+"): "+(e?.message||"без подробностей");
   $("voiceHint").textContent=reason;$("voiceRecord").textContent="🎙️";
  }
-}chatOpened=true;
+};chatOpened=true;
 function submitChat(){const t=$("chatInput").value.trim();if(!t)return;sendChat(t,"");$("chatInput").value=""}
 $("chatSend").onclick=submitChat;$("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")submitChat()});
 $("stickerRow").addEventListener("click",e=>{const b=e.target.closest("[data-sticker]");if(b)sendChat("",b.dataset.sticker)});
