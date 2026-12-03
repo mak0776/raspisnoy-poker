@@ -273,10 +273,13 @@ export class GameRoom extends DurableObject {
       const state = await this.ctx.storage.get("state");
       const hostOnline = this.ctx.getWebSockets("host").some((ws) => ws.readyState === WebSocket.OPEN);
       const players = this.ctx.getWebSockets("player").filter((ws) => ws.readyState === WebSocket.OPEN).length;
+      const requestedPid = url.searchParams.get("pid") || "";
+      const returningPlayer = !!requestedPid && (meta?.players || []).some((p) => p?.playerId === requestedPid);
       const result = !meta ? { ok: false, reason: "Комната с таким кодом не найдена." } :
         !hostOnline ? { ok: false, reason: "Ведущий создал комнату, но сейчас не подключён к серверу." } :
-        state?.phase && state.phase !== "lobby" ? { ok: false, reason: "Игра уже началась, вход закрыт." } :
-        { ok: true, freeSeats: Math.max(0, 3 - players), message: "Комната доступна." };
+        !returningPlayer && state?.phase && state.phase !== "lobby" ? { ok: false, reason: "Игра уже началась. Вернуться может только прежний игрок." } :
+        !returningPlayer && players >= 3 ? { ok: false, reason: "В комнате уже нет свободных мест." } :
+        { ok: true, returningPlayer, freeSeats: Math.max(0, 3 - players), message: returningPlayer ? "Возвращение в комнату разрешено." : "Комната доступна." };
       return Response.json(result, { headers: { "Cache-Control": "no-store" } });
     }
     const role = url.searchParams.get("role");
@@ -536,8 +539,13 @@ export class GameRoom extends DurableObject {
       if (meta?.players?.[info.seat]) {
         meta.players[info.seat] = { ...meta.players[info.seat], seat: info.seat, online: false, bot: true };
         await this.ctx.storage.put("meta", meta);
-        await this.updateDirectory(meta, await this.ctx.storage.get("state"));
       }
+      const savedState = await this.ctx.storage.get("state");
+      if (savedState?.players?.[info.seat]) {
+        savedState.players[info.seat] = { ...savedState.players[info.seat], online: false, bot: true, ready: false };
+        await this.ctx.storage.put("state", savedState);
+      }
+      if (meta) await this.updateDirectory(meta, savedState);
       const host = this.ctx.getWebSockets("host")[0];
       if (host) reply(host, { type: "peer_left", seat: info.seat });
     } else if (info.role === "host") {
