@@ -1051,7 +1051,7 @@ function alignSideMenuToLobby(){
  if(!menu||!homePanel)return;
  const y=homePanel.getBoundingClientRect().top;
  menu.style.position="fixed";
- menu.style.top=Math.max(8,Math.min(window.innerHeight-120,y))+"px";
+ document.documentElement.style.setProperty("--lobby-menu-top",Math.max(8,Math.min(window.innerHeight-120,y))+"px");
  menu.style.transform="none";
  menu.style.left=window.innerWidth<=900?"8px":"calc(50% - 380px - 128px)";
 }
