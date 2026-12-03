@@ -946,21 +946,24 @@ const startMode=Number.isInteger(s.sectionStartMode)?s.sectionStartMode:(Number.
 const planned=[];
 for(let m=startMode;m<MODES.length;m++)for(let d=1;d<=4;d++)planned.push({modeIndex:m,dealNo:d,mode:MODES[m],roundLabel:(m-startMode+1)+"."+d});
 const completed=deals.filter(r=>r.dealNo!=="К");
+const running=[0,0,0,0];
 const rows=planned.map(plan=>{
 const actual=completed.find(r=>r.mode===plan.mode&&Number(r.dealNo)===plan.dealNo);
 const current=!actual&&!s.controlGame&&s.mode===plan.modeIndex&&Number(s.roundGames||0)+1===plan.dealNo&&s.phase!=="lobby"&&s.phase!=="finished"&&s.phase!=="control_select";
 const noBid=[4,6,7,8].includes(plan.modeIndex);
 const first='<td><b>'+plan.roundLabel+'</b><small class="ledger-mode">'+esc(plan.mode)+'</small><small class="ledger-state">'+(actual?'Завершена':current?'Текущая раздача':'Ожидает')+'</small></td>';
+if(actual)for(let p=0;p<4;p++)running[p]+=Number(actual.scores?.[p]||0);
 const cells=players.map((_,p)=>{
 if(!actual)return '<td class="ledger-pending">'+(noBid?'—':'·')+'</td><td class="ledger-pending">·</td><td class="ledger-pending">·</td>';
 const bid=noBid?'—':(actual.bids?.[p]===null||actual.bids?.[p]===undefined?'Пас':bidMark(actual.bids[p],!!actual.blindBids?.[p]));
-return '<td>'+bid+'</td><td>'+(actual.tricks?.[p]??0)+'</td><td class="ledger-total">'+(actual.scores?.[p]??'—')+'</td>';
+return '<td>'+bid+'</td><td>'+(actual.tricks?.[p]??0)+'</td><td class="ledger-total">'+(actual.scores?.[p]??0)+'<small style="display:block;color:#a9d2b2;font-weight:600">Всего: '+running[p]+'</small></td>';
 }).join("");
 return '<tr class="'+(current?'ledger-current':'')+'">'+first+cells+'</tr>';
 });
 const control=deals.find(r=>r.dealNo==="К");
-const controlRow='<tr><td><b>К</b><small class="ledger-mode">'+esc(control?.mode||"Контрольная игра")+'</small><small class="ledger-state">'+(control?'Завершена':s.controlGame?'Текущая раздача':'После основных режимов')+'</small></td>'+players.map((_,p)=>control?'<td>'+(control.bids?.[p]===null||control.bids?.[p]===undefined?'Пас':bidMark(control.bids[p],!!control.blindBids?.[p]))+'</td><td>'+(control.tricks?.[p]??0)+'</td><td class="ledger-total">'+(control.scores?.[p]??'—')+'</td>':'<td class="ledger-pending">·</td><td class="ledger-pending">·</td><td class="ledger-pending">·</td>').join("")+'</tr>';
-const head='<thead><tr><th rowspan="2">Этап / раздача</th>'+players.map(n=>'<th colspan="3">'+esc(n)+'</th>').join("")+'</tr><tr>'+players.map(()=>'<th>Заказ</th><th>Взято</th><th>Очки</th>').join("")+'</tr></thead>';
+const controlTotals=running.map((v,p)=>v+Number(control?.scores?.[p]||0));
+const controlRow='<tr><td><b>К</b><small class="ledger-mode">'+esc(control?.mode||"Контрольная игра")+'</small><small class="ledger-state">'+(control?'Завершена':s.controlGame?'Текущая раздача':'После основных режимов')+'</small></td>'+players.map((_,p)=>control?'<td>'+(control.bids?.[p]===null||control.bids?.[p]===undefined?'Пас':bidMark(control.bids[p],!!control.blindBids?.[p]))+'</td><td>'+(control.tricks?.[p]??0)+'</td><td class="ledger-total">'+(control.scores?.[p]??0)+'<small style="display:block;color:#a9d2b2;font-weight:600">Всего: '+controlTotals[p]+'</small></td>':'<td class="ledger-pending">·</td><td class="ledger-pending">·</td><td class="ledger-pending">·</td>').join("")+'</tr>';
+const head='<thead><tr><th rowspan="2">Этап / раздача</th>'+players.map(n=>'<th colspan="3">'+esc(n)+'</th>').join("")+'</tr><tr>'+players.map(()=>'<th>Заказ</th><th>Взято</th><th>Очки / всего</th>').join("")+'</tr></thead>';
 const totals=players.map((_,p)=>deals.reduce((sum,r)=>sum+Number(r.scores?.[p]||0),0));
 $("ledgerContent").innerHTML='<table class="ledger-table ledger-wide">'+head+'<tbody>'+rows.join("")+controlRow+'</tbody><tfoot><tr><td>ИТОГО</td>'+totals.map(v=>'<td colspan="2"></td><td class="ledger-total">'+v+'</td>').join("")+'</tr></tfoot></table>';
 }
