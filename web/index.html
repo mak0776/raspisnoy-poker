@@ -1003,11 +1003,12 @@ body.game-active #game .felt-table{margin-top:12px}
 /* Lobby menu scrolls normally and is hidden during a deal. */
 html body #sideMenu.side-menu{position:absolute!important;transform:none!important;z-index:1000!important;}
 html body.game-active #sideMenu.side-menu{display:none!important;}
-#handArea .hand-heading{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
-#handArea .hand-heading #openHandBtn{position:static!important;display:inline-flex;align-items:center;min-height:36px;padding:7px 12px!important;margin:0 0 0 4px!important;transform:none!important;white-space:nowrap!important}
-#handArea .hand-heading #openHandBtn.hidden{display:none!important}
+#handArea .hand-cards-row{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-width:0}
+#handArea .hand-cards-row #hand{flex:0 1 auto;min-width:0}
+#handArea .hand-cards-row #openHandBtn{position:static!important;flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-height:40px;padding:9px 13px!important;margin:0!important;transform:none!important;border:1px solid #e4c477!important;border-radius:12px!important;background:linear-gradient(145deg,#294f38,#10291d)!important;color:#ffe5a0!important;font-weight:900!important;box-shadow:0 5px 16px #000b!important;white-space:nowrap!important}
+#handArea .hand-cards-row #openHandBtn.hidden{display:none!important}
 @media(max-width:900px){html body #sideMenu.side-menu{left:8px!important}}
-@media(max-width:760px){#handArea .hand-heading #openHandBtn{min-height:32px;padding:6px 9px!important;font-size:12px!important}}
+@media(max-width:760px){#handArea .hand-cards-row{gap:7px}#handArea .hand-cards-row #openHandBtn{min-height:36px;padding:7px 9px!important;font-size:12px!important}}
 </style><!-- Pages redeploy trigger: lobby menu alignment -->
 </head><body><main class="wrap"><header class="brand"><h1>♠ РАСПИСНОЙ ПОКЕР ♣</h1><p>Четыре игрока · одна комната · общая игра</p></header><div id="communityStats" class="community-stats" aria-live="polite"><div><b id="registeredCount">—</b><span>Зарегистрировано</span></div><i></i><div><b id="onlineCount">—</b><span>Сейчас онлайн</span></div></div>
 <section id="home" class="panel"><div class="topline"><h2 class="section-title">Играть</h2></div><div class="row"><button id="createBtn">＋ Создать комнату</button></div><div style="height:14px"></div><label class="muted">Войти по коду комнаты</label><div class="row"><input id="roomCodeInput" class="grow" maxlength="6" placeholder="6 символов" autocapitalize="characters"><button id="joinBtn" class="secondary">Войти</button></div><div id="homeMsg" class="status hidden"></div></section><section id="publicRooms" class="panel"><div class="topline"><h2 class="section-title">Открытые комнаты</h2><button id="refreshRooms" class="secondary">Обновить</button></div><div class="muted" id="roomsUpdated">Список обновляется автоматически</div><div id="roomsList" style="display:grid;gap:10px;margin-top:12px"><div class="status">Загружаем комнаты…</div></div></section><nav id="sideMenu" class="side-menu"><button id="profileOpen" class="secondary side-menu-btn" type="button">👤 Профиль</button><button id="friendsNav" class="secondary side-menu-btn" type="button">⭐ Друзья</button><button id="searchNav" class="secondary side-menu-btn" type="button">🔎 Поиск</button></nav>
@@ -1066,7 +1067,11 @@ function alignSideMenuToLobby(){
 requestAnimationFrame(alignSideMenuToLobby);
 window.addEventListener("load",alignSideMenuToLobby,{once:true});
 window.addEventListener("resize",alignSideMenuToLobby);
-$("handArea").querySelector(".hand-heading").appendChild($("openHandBtn"));
+const handCardsRow=document.createElement("div");
+handCardsRow.className="hand-cards-row";
+const handCards=$("hand");
+handCards.parentNode.insertBefore(handCardsRow,handCards);
+handCardsRow.append(handCards,$("openHandBtn"));
 async function loadFriends(){try{const d=await socialApi("/friends?pid="+encodeURIComponent(playerId));const requests=d.requests||[],friends=d.friends||[],invites=d.invitations||[];$("requestCount").textContent=requests.length;$("requestCount").classList.toggle("hidden",!requests.length);$("friendRequests").innerHTML=requests.length?requests.map(x=>'<div class="status" style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin:6px 0"><b>'+socialEscape(x.name)+'</b><span><button data-friend-accept="'+socialEscape(x.pid)+'">Принять</button> <button class="secondary" data-friend-reject="'+socialEscape(x.pid)+'">Отклонить</button></span></div>').join(""):'<div class="muted">Входящих заявок пока нет.</div>';$("roomInvitations").innerHTML=invites.length?'<b>📨 Приглашения в комнату</b>'+invites.map(x=>'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0"><span>'+socialEscape(x.name)+' приглашает в комнату <b>'+socialEscape(x.code)+'</b></span><span><button data-room-invite-accept="'+socialEscape(x.id)+'">Принять</button> <button class="secondary" data-room-invite-reject="'+socialEscape(x.id)+'">Отклонить</button></span></div>').join(""):'<span class="muted">Приглашений в комнату нет.</span>';$("friendsList").innerHTML=friends.length?friends.map(x=>'<div class="status" style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap"><b>'+socialEscape(x.name)+'</b><span class="muted">'+(x.online?'🟢 В сети':'Не в сети')+'</span><span>'+(host&&roomState&&roomState.phase==="lobby"?'<button data-invite-friend="'+socialEscape(x.pid)+'">📨 Пригласить</button> ':'')+'<button class="danger" data-friend-remove="'+socialEscape(x.pid)+'">Удалить</button></span></div>').join(""):'<div class="muted">Пока нет друзей.</div>';}catch(e){$("friendRequests").textContent=e.message;$("friendsList").textContent=e.message}}
 async function searchPlayers(){const q=$("playerSearchInput").value.trim();const box=$("playerSearchResults");if(q.length<2){box.textContent="Введите не менее двух символов.";return}box.textContent="Ищем игроков…";try{const d=await socialApi("/players/search?q="+encodeURIComponent(q)+"&pid="+encodeURIComponent(playerId));box.innerHTML=d.players?.length?d.players.map(x=>'<div class="status" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0"><b>'+socialEscape(x.name)+'</b><span>'+(x.friend?'<span class="muted">Уже в друзьях</span>':x.incoming?'<span class="muted">Есть заявка</span>':x.outgoing?'<span class="muted">Заявка отправлена</span>':'<button data-add-friend="'+socialEscape(x.pid)+'">＋ Добавить</button>')+'</span></div>').join(""):'Игроки не найдены.'}catch(e){box.textContent=e.message}}
 function showSocialView(view){hideGlobalModal("friendsModal");hideGlobalModal("searchModal");$("friendsNav").classList.toggle("active",view==="friends");$("searchNav").classList.toggle("active",view==="search");if(view==="friends"){showGlobalModal("friendsModal");loadFriends()}if(view==="search"){showGlobalModal("searchModal");$("playerSearchInput").focus()}}
@@ -1580,11 +1585,9 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
 <!-- Trigger Pages deployment for automatic host migration -->
 
 <style>
-/* Заказы строго по центру стола; кнопка открытия вынесена из скрытого handArea. */
+/* Заказы строго по центру стола; кнопка открытия стоит сбоку от карт. */
 .felt-table{position:relative!important;isolation:isolate!important}
 .felt-table #bidArea{position:absolute!important;left:50%!important;top:50%!important;transform:translate(-50%,-50%)!important;width:min(440px,calc(100% - 30px))!important;margin:0!important;z-index:12020!important;box-sizing:border-box!important;background:linear-gradient(145deg,#173b29f5,#071d14f5)!important;box-shadow:0 10px 30px #000b,0 0 0 3px #d5b66d55!important}
 .felt-table #bidArea.hidden{display:none!important}
-.felt-table #openHandBtn{position:absolute!important;right:14px!important;bottom:12px!important;z-index:12030!important;display:block;min-height:40px;padding:9px 13px!important;border:1px solid #e4c477!important;border-radius:12px!important;background:linear-gradient(145deg,#294f38,#10291d)!important;color:#ffe5a0!important;font-weight:900!important;box-shadow:0 5px 16px #000b!important;white-space:nowrap!important}
-.felt-table #openHandBtn.hidden{display:none!important}
-@media(max-width:760px){.felt-table #openHandBtn{right:7px!important;bottom:7px!important;min-height:36px;padding:7px 9px!important;font-size:12px!important}}
+/* Button is positioned in the hand-cards row, beside the player's cards. */
 </style>
