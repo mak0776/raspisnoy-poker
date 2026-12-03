@@ -276,7 +276,7 @@ export class GameRoom extends DurableObject {
       const requestedPid = url.searchParams.get("pid") || "";
       const returningPlayer = !!requestedPid && (meta?.players || []).some((p) => p?.playerId === requestedPid);
       const result = !meta ? { ok: false, reason: "Комната с таким кодом не найдена." } :
-        !hostOnline ? { ok: false, reason: "Ведущий создал комнату, но сейчас не подключён к серверу." } :
+        !hostOnline && !returningPlayer ? { ok: false, reason: "Ведущий временно не подключён. Повторите вход через несколько секунд." } :
         !returningPlayer && state?.phase && state.phase !== "lobby" ? { ok: false, reason: "Игра уже началась. Вернуться может только прежний игрок." } :
         !returningPlayer && players >= 3 ? { ok: false, reason: "В комнате уже нет свободных мест." } :
         { ok: true, returningPlayer, freeSeats: Math.max(0, 3 - players), message: returningPlayer ? "Возвращение в комнату разрешено." : "Комната доступна." };
