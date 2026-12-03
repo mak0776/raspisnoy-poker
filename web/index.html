@@ -1054,7 +1054,8 @@ document.body.appendChild($("sideMenu"));
 function alignSideMenuToLobby(){
  const menu=$("sideMenu"),homePanel=$("home");
  if(!menu||!homePanel)return;
- const y=window.scrollY+homePanel.getBoundingClientRect().top;
+ const lobbyHeading=homePanel.querySelector(".topline");
+ const y=window.scrollY+(lobbyHeading?lobbyHeading.getBoundingClientRect().top:homePanel.getBoundingClientRect().top);
  menu.style.position="absolute";
  menu.style.top=Math.max(8,y)+"px";
  menu.style.transform="none";
