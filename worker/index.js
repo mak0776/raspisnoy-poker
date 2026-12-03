@@ -58,7 +58,10 @@ export default {
     const check = url.pathname.match(/^\/check\/([A-Z0-9]{6})$/);
     if (check) {
       const id = env.GAME_ROOMS.idFromName(check[1]);
-      const response = await env.GAME_ROOMS.get(id).fetch(new Request("https://room.internal/check"));
+      const checkUrl = new URL("https://room.internal/check");
+      const requestedPid = url.searchParams.get("pid") || "";
+      if (requestedPid) checkUrl.searchParams.set("pid", requestedPid);
+      const response = await env.GAME_ROOMS.get(id).fetch(new Request(checkUrl.toString()));
       const body = await response.text();
       return new Response(body, { status: response.status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
     }
@@ -69,6 +72,23 @@ export default {
     }
     const code = match[1];
     if (!safeCode(code)) return new Response("Invalid room code", { status: 400 });
+    // Register the joining profile before it appears at the table, so friend
+    // requests can resolve every seated player's ID immediately.
+    const joinUrl = new URL(request.url);
+    const joinPid = joinUrl.searchParams.get("pid") || "";
+    const joinName = joinUrl.searchParams.get("name") || "";
+    if (/^[a-f0-9-]{24,64}$/i.test(joinPid) && joinName.trim().length >= 2) {
+      try {
+        const lobby = env.LOBBY.get(env.LOBBY.idFromName("public-rooms"));
+        await lobby.fetch("https://lobby.internal/profile/save", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ pid: joinPid, name: joinName })
+        });
+      } catch (error) {
+        console.warn("Could not register seated player profile:", error);
+      }
+    }
     const id = env.GAME_ROOMS.idFromName(code);
     return env.GAME_ROOMS.get(id).fetch(request);
   }
@@ -475,6 +495,15 @@ export class GameRoom extends DurableObject {
         // update can be delivered after a newer turn and leave clients stale.
         const nextState = structuredClone(data.state);
         nextState.hostSeat = attachment.seat;
+        // Preserve player identities in the authoritative state. They are needed
+        // for reconnecting to the same seat and for sending friend requests.
+        const storedMeta = await this.ctx.storage.get("meta");
+        if (Array.isArray(nextState.players) && Array.isArray(storedMeta?.players)) {
+          nextState.players = nextState.players.map((player, seat) => ({
+            ...player,
+            playerId: player?.playerId || storedMeta.players[seat]?.playerId || ""
+          }));
+        }
         this.stateQueue = (this.stateQueue || Promise.resolve()).then(async () => {
           await this.ctx.storage.put("state", nextState);
           reply(ws, { type: "state_saved", phase: nextState.phase, turn: nextState.turn, trickCount: nextState.trick?.length || 0 });
