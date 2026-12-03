@@ -1481,8 +1481,17 @@ setInterval(()=>{
  }
 },1000);
 async function checkRealtime(role){
- // Do not block room admission on an HTTP preflight. The WebSocket handshake
- // itself validates the room and returns the precise server-side error.
+ if(role!=="join") return true;
+ let response;
+ try{
+  response=await fetch(REALTIME_HTTP_URL+"/check/"+encodeURIComponent(roomCode),{method:"GET",cache:"no-store",headers:{"Accept":"application/json"}});
+ }catch(e){
+  throw new Error("Не удалось проверить комнату по HTTPS. Проверьте подключение к интернету.");
+ }
+ let data={};
+ try{data=await response.json()}catch{}
+ if(!response.ok||data.ok!==true) throw new Error(data.reason||"Сервер не подтвердил доступность комнаты.");
+ if(Number(data.freeSeats)===0) throw new Error("В комнате уже нет свободных мест.");
  return true;
 }
 function openRealtime(role,takeover=false){
