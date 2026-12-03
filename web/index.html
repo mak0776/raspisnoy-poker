@@ -607,7 +607,7 @@ button:focus-visible,.seat-card:focus-visible{outline:3px solid #ffe6a1;outline-
 /* Playful table reactions */
 .reaction-avatar{cursor:pointer;position:relative;z-index:2;padding:0;min-width:0;border-radius:50%;font:inherit;line-height:1;appearance:none}
 .reaction-avatar:hover{filter:brightness(1.18);transform:scale(1.08)}
-.seat-gift{position:fixed;z-index:100000;left:48px;top:-15px;display:block;width:30px;height:40px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;pointer-events:none}.seat-gift svg{display:block;width:30px;height:40px;overflow:visible;filter:drop-shadow(0 2px 3px #000b)}.hookah-smoke{position:absolute;z-index:24;left:45px;top:-20px;pointer-events:none;font-size:21px;line-height:1;filter:drop-shadow(0 1px 3px #0009);animation:hookahPuff 2.8s ease-out forwards}@keyframes hookahPuff{0%{opacity:0;transform:translate(0,8px) scale(.45)}18%{opacity:.8}100%{opacity:0;transform:translate(15px,-35px) scale(1.45)}}.seat-gift time{font:700 10px Arial,sans-serif;color:#ffe9b0}.reaction-menu{position:absolute;z-index:30;left:30px;top:-43px;display:flex;gap:5px;padding:6px;border:1px solid #e8c477;border-radius:30px;background:#10271df2;box-shadow:0 6px 20px #000b;white-space:nowrap}
+.seat-gift{position:fixed;z-index:100000;left:48px;top:-15px;display:block;width:30px;height:40px;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;pointer-events:none}.seat-gift svg{display:block;width:30px;height:40px;overflow:visible;filter:drop-shadow(0 2px 3px #000b)}.hookah-smoke{position:absolute;z-index:24;left:45px;top:-20px;pointer-events:none;font-size:21px;line-height:1;filter:drop-shadow(0 1px 3px #0009);animation:hookahPuff 2.8s ease-out forwards}@keyframes hookahPuff{0%{opacity:0;transform:translate(0,8px) scale(.45)}18%{opacity:.8}100%{opacity:0;transform:translate(15px,-35px) scale(1.45)}}.seat-gift time{font:700 10px Arial,sans-serif;color:#ffe9b0}.reaction-menu{position:fixed;z-index:100000;left:30px;top:-43px;display:flex;gap:5px;padding:6px;border:1px solid #e8c477;border-radius:30px;background:#10271df2;box-shadow:0 6px 20px #000b;white-space:nowrap}
 .reaction-menu button{width:37px;height:37px;min-width:37px;padding:0;border-radius:50%;font-size:21px;box-shadow:0 2px 6px #0008}
 .reaction-menu button.hookah-reaction-button svg{width:29px;height:36px;display:block;margin:auto;filter:drop-shadow(0 1px 2px #0009)}
 .reaction-projectile{position:fixed;z-index:99999;width:40px;height:40px;display:grid;place-items:center;font-size:32px;pointer-events:none;filter:drop-shadow(0 3px 4px #0008)}
@@ -1401,7 +1401,13 @@ $("gameSeats").addEventListener("click",e=>{
  closeReactionMenu();
  const menu=document.createElement("div");menu.className="reaction-menu";
  ["tomato","egg","slap","hookah"].forEach(kind=>{const b=document.createElement("button");b.type="button";if(kind==="hookah"){b.innerHTML=hookahSvg;b.classList.add("hookah-reaction-button");}else b.textContent=reactionNames[kind];b.title=kind==="tomato"?"Помидор":kind==="egg"?"Яйцо":kind==="slap"?"Пощёчина":"Подарить кальян на 5 минут";b.onclick=ev=>{ev.stopPropagation();closeReactionMenu();sendHost({type:"reaction",target,kind});};menu.appendChild(b);});
- avatar.parentElement.appendChild(menu);reactionMenu=menu;e.stopPropagation();
+ document.body.appendChild(menu);reactionMenu=menu;
+ const avatarRect=avatar.getBoundingClientRect(),menuWidth=menu.offsetWidth,menuHeight=menu.offsetHeight,gap=10;
+ const left=Math.max(8,Math.min(innerWidth-menuWidth-8,avatarRect.left+(avatarRect.width-menuWidth)/2));
+ let top=avatarRect.bottom+gap;
+ if(top+menuHeight>innerHeight-8)top=avatarRect.top-menuHeight-gap;
+ top=Math.max(8,Math.min(innerHeight-menuHeight-8,top));
+ menu.style.left=left+"px";menu.style.top=top+"px";e.stopPropagation();
 });
 document.addEventListener("click",e=>{if(!e.target.closest(".reaction-menu")&&!e.target.closest("[data-avatar-seat]"))closeReactionMenu();});
  window.sendHost=sendHost;
