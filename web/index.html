@@ -938,11 +938,10 @@ html body main.wrap #publicRooms{
 html body #sideMenu.side-menu{
   position:fixed!important;
   left:calc(50% - 380px - 128px)!important;
-  top:50%!important;
-  transform:translateY(-50%)!important;
+  top:50vh!important;
+  transform:translate3d(0,-50%,0)!important;
   right:auto!important;
   bottom:auto!important;
-  transform:none!important;
   width:128px!important;
   padding:8px!important;
   display:flex!important;
@@ -965,7 +964,7 @@ html body #sideMenu .side-menu-btn{
   border-radius:9px!important;
 }
 @media(max-width:900px){
-  html body #sideMenu.side-menu{left:8px!important;top:50%!important;transform:translateY(-50%)!important;width:112px!important}
+  html body #sideMenu.side-menu{left:8px!important;top:50vh!important;transform:translate3d(0,-50%,0)!important;width:112px!important}
   html body main.wrap{width:calc(100% - 18px)!important;max-width:none!important}
   html body main.wrap #home,html body main.wrap #publicRooms{width:100%!important;max-width:760px!important}
   html body #sideMenu .side-menu-btn{white-space:normal!important;padding:10px 5px!important;font-size:13px!important}
