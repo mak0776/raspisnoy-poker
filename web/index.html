@@ -1561,54 +1561,65 @@ $("ledgerClose").onclick=e=>{e.preventDefault();e.stopPropagation();closeLedger(
 $("ledgerModal").onclick=e=>{if(e.target===$("ledgerModal"))closeLedger()};
 document.addEventListener("click",e=>{if(e.target.closest?.("#ledgerOpen")){e.preventDefault();e.stopPropagation();openLedger()}else if(e.target.closest?.("#ledgerClose")){e.preventDefault();e.stopPropagation();closeLedger()}},true);
 $("voiceRecord").onclick=async()=>{
- if(voiceRecorder&&voiceRecorder.state==="recording"){voiceRecorder.stop();$("voiceRecord").textContent="🎙️";$("voiceHint").textContent="Обрабатываем запись…";return;}
- // Release a leftover stream before opening the microphone again.
+ if(voiceRecorder&&voiceRecorder.state==="recording"){
+  voiceRecorder.stop();$("voiceRecord").textContent="🎙️";$("voiceHint").textContent="Обрабатываем запись…";return;
+ }
  if(voiceStream){voiceStream.getTracks().forEach(t=>{try{t.stop()}catch{}});voiceStream=null;}
- if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){$("voiceHint").textContent="Запись не поддерживается этим браузером. Обновите приложение или откройте игру в Chrome.";return;}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){
+  $("voiceHint").textContent="Браузер не поддерживает запись. Откройте игру в актуальном Chrome или Samsung Internet.";return;
+ }
  let stream=null;
  try{
   $("voiceHint").textContent="Запрашиваем доступ к микрофону…";
-  try{
-   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
-  }catch(firstError){
-   // Some Android WebView/device combinations reject advanced audio constraints.
-   if(firstError?.name==="OverconstrainedError"||firstError?.name==="NotReadableError"){
-    stream=await navigator.mediaDevices.getUserMedia({audio:true});
-   }else throw firstError;
-  }
+  stream=await navigator.mediaDevices.getUserMedia({audio:true});
   voiceStream=stream;
-  const audioTrack=stream.getAudioTracks()[0];
-  if(!audioTrack||audioTrack.readyState!=="live")throw new Error("Android не предоставил активный аудиопоток.");
-  $("voiceHint").textContent="Микрофон подключён, начинаем запись…";
+  const track=stream.getAudioTracks()[0];
+  if(!track||track.readyState!=="live")throw new Error("Аудиопоток микрофона не запущен.");
   voiceChunks=[];
+  const mimeCandidates=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus","audio/ogg"];
+  const mimeType=mimeCandidates.find(type=>MediaRecorder.isTypeSupported?.(type));
   let recorder;
-  try{recorder=new MediaRecorder(stream)}catch(recorderError){throw new Error("Не удалось запустить MediaRecorder: "+(recorderError?.message||recorderError?.name||"ошибка"))}
+  try{recorder=new MediaRecorder(stream,mimeType?{mimeType}:undefined);}
+  catch(firstError){recorder=new MediaRecorder(stream);}
   voiceRecorder=recorder;
-  recorder.onstart=()=>{$("voiceRecord").textContent="⏹";$("voiceHint").textContent="Идёт запись… нажмите ⏹ для отправки (до 30 секунд)."};
-  recorder.ondataavailable=e=>{if(e.data&&e.data.size)voiceChunks.push(e.data)};
-  recorder.onerror=e=>{$("voiceHint").textContent="Ошибка записи: "+(e.error?.name||e.error?.message||"ошибка WebView");if(voiceStream){voiceStream.getTracks().forEach(t=>{try{t.stop()}catch{}});voiceStream=null;}$("voiceRecord").textContent="🎙️"};
+  recorder.onstart=()=>{$("voiceRecord").textContent="⏹";$("voiceHint").textContent="Идёт запись… нажмите ⏹ для отправки (до 30 секунд).";};
+  recorder.ondataavailable=e=>{if(e.data&&e.data.size)voiceChunks.push(e.data);};
+  recorder.onerror=e=>{
+   $("voiceHint").textContent="Ошибка записи: "+(e.error?.name||e.error?.message||"ошибка MediaRecorder");
+   if(voiceStream){voiceStream.getTracks().forEach(t=>{try{t.stop()}catch{}});voiceStream=null;}
+   voiceRecorder=null;$("voiceRecord").textContent="🎙️";
+  };
   recorder.onstop=()=>{
    if(voiceStream){voiceStream.getTracks().forEach(t=>{try{t.stop()}catch{}});voiceStream=null;}
-   $("voiceRecord").textContent="🎙️";
-   const actualType=recorder.mimeType||voiceChunks[0]?.type||"audio/webm";
+   voiceRecorder=null;$("voiceRecord").textContent="🎙️";
+   const actualType=recorder.mimeType||voiceChunks[0]?.type||mimeType||"audio/webm";
    const mime=actualType.split(";")[0].toLowerCase();
-   if(!["audio/webm","audio/ogg","audio/mp4"].includes(mime)){$("voiceHint").textContent="Формат записи "+mime+" не поддерживается. Обновите приложение.";return;}
+   if(!["audio/webm","audio/ogg","audio/mp4"].includes(mime)){
+    $("voiceHint").textContent="Браузер создал неподдерживаемый аудиоформат: "+mime;return;
+   }
    const blob=new Blob(voiceChunks,{type:mime});
-   if(!blob.size){$("voiceHint").textContent="Запись пустая. Проверьте доступ к микрофону и попробуйте снова.";return;}
-   if(blob.size>180000){$("voiceHint").textContent="Запись получилась слишком большой. Запишите голосовое короче.";return;}
-   const reader=new FileReader();reader.onerror=()=>{$("voiceHint").textContent="Не удалось обработать запись. Попробуйте ещё раз."};
-   reader.onload=()=>{const audio=String(reader.result);if(socket?.readyState!==WebSocket.OPEN){$("voiceHint").textContent="Нет связи с комнатой. Подключитесь заново.";return;}if(audio.length>260000){$("voiceHint").textContent="Файл слишком большой для отправки. Запишите короче.";return;}socket.send(JSON.stringify({type:"chat_send",text:"",sticker:"",audio,seat:mySeat}));$("voiceHint").textContent="Голосовое отправлено."};
+   if(!blob.size){$("voiceHint").textContent="Запись пустая. Проверьте микрофон и попробуйте ещё раз.";return;}
+   if(blob.size>180000){$("voiceHint").textContent="Файл слишком большой. Запишите голосовое короче (до 15–20 секунд).";return;}
+   const reader=new FileReader();
+   reader.onerror=()=>{$("voiceHint").textContent="Не удалось обработать запись. Попробуйте ещё раз.";};
+   reader.onload=()=>{
+    const audio=String(reader.result);
+    if(socket?.readyState!==WebSocket.OPEN){$("voiceHint").textContent="Нет связи с комнатой. Подключитесь заново.";return;}
+    if(audio.length>260000){$("voiceHint").textContent="Файл слишком большой для отправки. Запишите короче.";return;}
+    socket.send(JSON.stringify({type:"chat_send",text:"",sticker:"",audio,seat:mySeat}));
+    $("voiceHint").textContent="Голосовое отправлено.";
+   };
    reader.readAsDataURL(blob);
   };
   recorder.start(500);
   $("voiceRecord").textContent="⏹";$("voiceHint").textContent="Идёт запись… нажмите ⏹ для отправки (до 30 секунд).";
-  setTimeout(()=>{if(voiceRecorder===recorder&&recorder.state==="recording"){recorder.stop();$("voiceRecord").textContent="🎙️"}},30000);
+  setTimeout(()=>{if(voiceRecorder===recorder&&recorder.state==="recording"){recorder.stop();$("voiceHint").textContent="Лимит 30 секунд. Отправляем запись…";}},30000);
  }catch(e){
-  if(stream){stream.getTracks().forEach(t=>{try{t.stop()}catch{}});}
+  if(stream)stream.getTracks().forEach(t=>{try{t.stop()}catch{}});
   if(voiceStream===stream)voiceStream=null;
   const name=e?.name||"ошибка";
-  const reason=name==="NotAllowedError"?"Android не разрешил доступ к микрофону. Проверьте разрешение приложения.":name==="NotFoundError"?"Android не обнаружил микрофон.":name==="NotReadableError"?"WebView получил доступ, но Android не смог открыть аудиоустройство (NotReadableError). Перезапустите приложение и проверьте системный переключатель доступа к микрофону.":name==="OverconstrainedError"?"Устройство не поддержало настройки микрофона. Попробуйте ещё раз.":"Ошибка микрофона ("+name+"): "+(e?.message||"без подробностей");
-  $("voiceHint").textContent=reason;$("voiceRecord").textContent="🎙️";
+  const reason=name==="NotAllowedError"?"Браузеру запрещён доступ к микрофону. Разрешите микрофон для сайта.":name==="NotFoundError"?"Микрофон не найден.":name==="NotReadableError"?"Микрофон занят другим приложением или недоступен. Закройте другие приложения, использующие микрофон.":name==="SecurityError"?"Запись разрешена только на защищённом HTTPS-сайте.":"Ошибка микрофона ("+name+"): "+(e?.message||"без подробностей");
+  $("voiceHint").textContent=reason;$("voiceRecord").textContent="🎙️";voiceRecorder=null;
  }
 };chatOpened=true;
 function submitChat(){const t=$("chatInput").value.trim();if(!t)return;sendChat(t,"");$("chatInput").value=""}
@@ -1692,44 +1703,44 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
 }
 </script>
 
-<style id="android-compact-menu-style">
-/* Android: the old sidebar is fully hidden until the hamburger is tapped. */
-body.android-app #sideMenu{display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;position:fixed!important;left:12px!important;top:calc(env(safe-area-inset-top,0px) + 62px)!important;right:auto!important;bottom:auto!important;transform:translateY(-6px)!important;width:min(210px,calc(100vw - 24px))!important;max-width:210px!important;padding:8px!important;z-index:10001!important;flex-direction:column!important;gap:6px!important;background:#081b13!important;border:1px solid #b99a5c!important;border-radius:13px!important;box-shadow:0 12px 32px #000b!important;transition:opacity .12s ease,transform .12s ease!important}
-body.android-app #sideMenu.android-menu-open{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;transform:translateY(0)!important}
-body.android-app #sideMenu .side-menu-btn{display:block!important;width:100%!important;text-align:left!important;padding:10px 12px!important;font-size:14px!important;min-height:40px!important}
-body.android-app #androidMenuToggle{display:flex!important;position:fixed!important;left:12px!important;top:calc(env(safe-area-inset-top,0px) + 10px)!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;padding:0!important;margin:0!important;align-items:center!important;justify-content:center!important;flex-direction:column!important;gap:4px!important;border-radius:9px!important;border:1px solid #b99a5c!important;background:linear-gradient(145deg,#294b3a,#10291d)!important;box-shadow:0 4px 14px #0009!important;z-index:10002!important}
-body.android-app #androidMenuToggle span{display:block!important;width:21px!important;height:2px!important;border-radius:2px!important;background:#f3d996!important;flex:none!important}
-body.android-app.game-active #androidMenuToggle,body.android-app.game-active #sideMenu{display:none!important}
+<style id="compact-menu-style">
+/* Единое компактное меню для браузера и Android: скрыто до нажатия на квадратную кнопку. */
+body.compact-menu #sideMenu{display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;position:fixed!important;left:14px!important;top:calc(env(safe-area-inset-top,0px) + 64px)!important;right:auto!important;bottom:auto!important;transform:translateY(-6px)!important;width:min(210px,calc(100vw - 28px))!important;max-width:210px!important;padding:8px!important;z-index:10001!important;flex-direction:column!important;gap:6px!important;background:#081b13!important;border:1px solid #b99a5c!important;border-radius:13px!important;box-shadow:0 12px 32px #000b!important;transition:opacity .12s ease,transform .12s ease!important}
+body.compact-menu #sideMenu.compact-menu-open{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;transform:translateY(0)!important}
+body.compact-menu #sideMenu .side-menu-btn{display:block!important;width:100%!important;text-align:left!important;padding:10px 12px!important;font-size:14px!important;min-height:40px!important}
+body.compact-menu #compactMenuToggle{display:flex!important;position:fixed!important;left:14px!important;top:calc(env(safe-area-inset-top,0px) + 12px)!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;padding:0!important;margin:0!important;align-items:center!important;justify-content:center!important;flex-direction:column!important;gap:4px!important;border-radius:9px!important;border:1px solid #b99a5c!important;background:linear-gradient(145deg,#294b3a,#10291d)!important;box-shadow:0 4px 14px #0009!important;z-index:10002!important}
+body.compact-menu #compactMenuToggle span{display:block!important;width:21px!important;height:2px!important;border-radius:2px!important;background:#f3d996!important;flex:none!important}
+body.compact-menu.game-active #compactMenuToggle,body.compact-menu.game-active #sideMenu{display:none!important}
+@media(max-width:600px){body.compact-menu #compactMenuToggle{left:10px!important;top:calc(env(safe-area-inset-top,0px) + 8px)!important}}
 </style>
-<script id="android-compact-menu-script">
+<script id="compact-menu-script">
 (()=>{
- if(new URLSearchParams(location.search).get("app")!=="android")return;
- document.body.classList.add("android-app");
  const menu=document.getElementById("sideMenu");
  if(!menu)return;
+ document.body.classList.add("compact-menu");
  const toggle=document.createElement("button");
- toggle.id="androidMenuToggle";toggle.type="button";toggle.className="secondary";
+ toggle.id="compactMenuToggle";toggle.type="button";toggle.className="secondary";
  toggle.setAttribute("aria-label","Открыть меню");toggle.setAttribute("aria-expanded","false");
  toggle.innerHTML="<span></span><span></span><span></span>";
  document.body.appendChild(toggle);
  const close=()=>{
-   menu.classList.remove("android-menu-open");
-   menu.style.setProperty("display","none","important");
-   menu.style.setProperty("visibility","hidden","important");
-   menu.style.setProperty("opacity","0","important");
-   menu.style.setProperty("pointer-events","none","important");
-   toggle.setAttribute("aria-expanded","false");
+  menu.classList.remove("compact-menu-open");
+  menu.style.setProperty("display","none","important");
+  menu.style.setProperty("visibility","hidden","important");
+  menu.style.setProperty("opacity","0","important");
+  menu.style.setProperty("pointer-events","none","important");
+  toggle.setAttribute("aria-expanded","false");
  };
  const open=()=>{
-   menu.classList.add("android-menu-open");
-   menu.style.setProperty("display","flex","important");
-   menu.style.setProperty("visibility","visible","important");
-   menu.style.setProperty("opacity","1","important");
-   menu.style.setProperty("pointer-events","auto","important");
-   toggle.setAttribute("aria-expanded","true");
+  menu.classList.add("compact-menu-open");
+  menu.style.setProperty("display","flex","important");
+  menu.style.setProperty("visibility","visible","important");
+  menu.style.setProperty("opacity","1","important");
+  menu.style.setProperty("pointer-events","auto","important");
+  toggle.setAttribute("aria-expanded","true");
  };
  close();
- toggle.addEventListener("click",e=>{e.stopPropagation();menu.classList.contains("android-menu-open")?close():open();});
+ toggle.addEventListener("click",e=>{e.stopPropagation();menu.classList.contains("compact-menu-open")?close():open();});
  menu.addEventListener("click",e=>{if(e.target.closest("button"))close();});
  document.addEventListener("click",e=>{if(!menu.contains(e.target)&&!toggle.contains(e.target))close();});
  document.addEventListener("keydown",e=>{if(e.key==="Escape")close();});
