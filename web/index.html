@@ -1215,7 +1215,7 @@ function calculateRoundScores(s){if(s.mode===6)return s.players.map((_,i)=>(s.tr
 let lastCardSoundSeq=null;
 let cardAudioContext=null;
 let soundEnabled=localStorage.getItem("rp_sound_enabled")!=="false";
-let lastShownBids=null,bidRevealTimer=null,voiceRecorder=null,voiceChunks=[];
+let lastShownBids=null,bidRevealTimer=null,voiceRecorder=null,voiceStream=null,voiceChunks=[];
 const profile={name:localStorage.getItem("rp_player_name")||"",avatar:localStorage.getItem("rp_player_avatar")||"😀",photo:localStorage.getItem("rp_player_photo")||""};
 if(!name)name=profile.name;if(name)sendPresence(true);
 $("roomCodeInput").value=localStorage.getItem("rp_last_room")||"";
@@ -1560,7 +1560,57 @@ $("ledgerOpen").onclick=e=>{e.preventDefault();e.stopPropagation();openLedger()}
 $("ledgerClose").onclick=e=>{e.preventDefault();e.stopPropagation();closeLedger()};
 $("ledgerModal").onclick=e=>{if(e.target===$("ledgerModal"))closeLedger()};
 document.addEventListener("click",e=>{if(e.target.closest?.("#ledgerOpen")){e.preventDefault();e.stopPropagation();openLedger()}else if(e.target.closest?.("#ledgerClose")){e.preventDefault();e.stopPropagation();closeLedger()}},true);
-$("voiceRecord").onclick=async()=>{if(voiceRecorder&&voiceRecorder.state==="recording"){voiceRecorder.stop();$("voiceRecord").textContent="🎙️";$("voiceHint").textContent="Обрабатываем запись…";return;}if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){$("voiceHint").textContent="Запись не поддерживается этим браузером. Обновите приложение или откройте игру в Chrome.";return;}try{$("voiceHint").textContent="Запрашиваем доступ к микрофону…";const stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});$("voiceHint").textContent="Микрофон подключён, начинаем запись…";voiceChunks=[];const types=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg;codecs=opus"];const mimeType=types.find(t=>MediaRecorder.isTypeSupported(t))||"";voiceRecorder=new MediaRecorder(stream,{...(mimeType?{mimeType}:{}),audioBitsPerSecond:24000});voiceRecorder.onstart=()=>{$("voiceRecord").textContent="⏹";$("voiceHint").textContent="Идёт запись… нажмите ⏹ для отправки (до 30 секунд)."};voiceRecorder.ondataavailable=e=>{if(e.data&&e.data.size)voiceChunks.push(e.data)};voiceRecorder.onerror=e=>{$("voiceHint").textContent="Ошибка записи микрофона: "+(e.error?.message||"попробуйте ещё раз");stream.getTracks().forEach(t=>t.stop());$("voiceRecord").textContent="🎙️"};voiceRecorder.onstop=()=>{stream.getTracks().forEach(t=>t.stop());const actualType=voiceRecorder.mimeType||voiceChunks[0]?.type||"audio/webm";const mime=actualType.split(";")[0].toLowerCase();if(!["audio/webm","audio/ogg","audio/mp4"].includes(mime)){$("voiceHint").textContent="Формат записи "+mime+" не поддерживается. Обновите приложение.";return;}const blob=new Blob(voiceChunks,{type:mime});if(!blob.size){$("voiceHint").textContent="Запись пустая. Проверьте доступ к микрофону и попробуйте снова.";return;}if(blob.size>180000){$("voiceHint").textContent="Запись получилась слишком большой. Запишите голосовое короче.";return;}const reader=new FileReader();reader.onerror=()=>{$("voiceHint").textContent="Не удалось обработать запись. Попробуйте ещё раз."};reader.onload=()=>{const audio=String(reader.result);if(socket?.readyState!==WebSocket.OPEN){$("voiceHint").textContent="Нет связи с комнатой. Подключитесь заново.";return;}if(audio.length>260000){$("voiceHint").textContent="Файл слишком большой для отправки. Запишите короче.";return;}socket.send(JSON.stringify({type:"chat_send",text:"",sticker:"",audio,seat:mySeat}));$("voiceHint").textContent="Голосовое отправлено."};reader.readAsDataURL(blob)};voiceRecorder.start(500);$("voiceRecord").textContent="⏹";$("voiceHint").textContent="Идёт запись… нажмите ⏹ для отправки (до 30 секунд).";setTimeout(()=>{if(voiceRecorder?.state==="recording"){voiceRecorder.stop();$("voiceRecord").textContent="🎙️"}},30000);}catch(e){const reason=e?.name==="NotAllowedError"?"Нет доступа к микрофону. Разрешите приложению «Расписной покер» использовать микрофон в настройках Android.":e?.name==="NotFoundError"?"Микрофон не найден на устройстве.":e?.name==="NotReadableError"?"Микрофон занят другим приложением.":"Не удалось включить микрофон ("+(e?.name||"ошибка")+").";$("voiceHint").textContent=reason;$("voiceRecord").textContent="🎙️"}};chatOpened=true;
+$("voiceRecord").onclick=async()=>{
+ if(voiceRecorder&&voiceRecorder.state==="recording"){voiceRecorder.stop();$("voiceRecord").textContent="🎙️";$("voiceHint").textContent="Обрабатываем запись…";return;}
+ // Release a leftover stream before opening the microphone again.
+ if(voiceStream){voiceStream.getTracks().forEach(t=>{try{t.stop()}catch{}});voiceStream=null;}
+ if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){$("voiceHint").textContent="Запись не поддерживается этим браузером. Обновите приложение или откройте игру в Chrome.";return;}
+ let stream=null;
+ try{
+  $("voiceHint").textContent="Запрашиваем доступ к микрофону…";
+  try{
+   stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  }catch(firstError){
+   // Some Android WebView/device combinations reject advanced audio constraints.
+   if(firstError?.name==="OverconstrainedError"||firstError?.name==="NotReadableError"){
+    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+   }else throw firstError;
+  }
+  voiceStream=stream;
+  const audioTrack=stream.getAudioTracks()[0];
+  if(!audioTrack||audioTrack.readyState!=="live")throw new Error("Android не предоставил активный аудиопоток.");
+  $("voiceHint").textContent="Микрофон подключён, начинаем запись…";
+  voiceChunks=[];
+  let recorder;
+  try{recorder=new MediaRecorder(stream)}catch(recorderError){throw new Error("Не удалось запустить MediaRecorder: "+(recorderError?.message||recorderError?.name||"ошибка"))}
+  voiceRecorder=recorder;
+  recorder.onstart=()=>{$("voiceRecord").textContent="⏹";$("voiceHint").textContent="Идёт запись… нажмите ⏹ для отправки (до 30 секунд)."};
+  recorder.ondataavailable=e=>{if(e.data&&e.data.size)voiceChunks.push(e.data)};
+  recorder.onerror=e=>{$("voiceHint").textContent="Ошибка записи: "+(e.error?.name||e.error?.message||"ошибка WebView");if(voiceStream){voiceStream.getTracks().forEach(t=>{try{t.stop()}catch{}});voiceStream=null;}$("voiceRecord").textContent="🎙️"};
+  recorder.onstop=()=>{
+   if(voiceStream){voiceStream.getTracks().forEach(t=>{try{t.stop()}catch{}});voiceStream=null;}
+   $("voiceRecord").textContent="🎙️";
+   const actualType=recorder.mimeType||voiceChunks[0]?.type||"audio/webm";
+   const mime=actualType.split(";")[0].toLowerCase();
+   if(!["audio/webm","audio/ogg","audio/mp4"].includes(mime)){$("voiceHint").textContent="Формат записи "+mime+" не поддерживается. Обновите приложение.";return;}
+   const blob=new Blob(voiceChunks,{type:mime});
+   if(!blob.size){$("voiceHint").textContent="Запись пустая. Проверьте доступ к микрофону и попробуйте снова.";return;}
+   if(blob.size>180000){$("voiceHint").textContent="Запись получилась слишком большой. Запишите голосовое короче.";return;}
+   const reader=new FileReader();reader.onerror=()=>{$("voiceHint").textContent="Не удалось обработать запись. Попробуйте ещё раз."};
+   reader.onload=()=>{const audio=String(reader.result);if(socket?.readyState!==WebSocket.OPEN){$("voiceHint").textContent="Нет связи с комнатой. Подключитесь заново.";return;}if(audio.length>260000){$("voiceHint").textContent="Файл слишком большой для отправки. Запишите короче.";return;}socket.send(JSON.stringify({type:"chat_send",text:"",sticker:"",audio,seat:mySeat}));$("voiceHint").textContent="Голосовое отправлено."};
+   reader.readAsDataURL(blob);
+  };
+  recorder.start(500);
+  $("voiceRecord").textContent="⏹";$("voiceHint").textContent="Идёт запись… нажмите ⏹ для отправки (до 30 секунд).";
+  setTimeout(()=>{if(voiceRecorder===recorder&&recorder.state==="recording"){recorder.stop();$("voiceRecord").textContent="🎙️"}},30000);
+ }catch(e){
+  if(stream){stream.getTracks().forEach(t=>{try{t.stop()}catch{}});}
+  if(voiceStream===stream)voiceStream=null;
+  const name=e?.name||"ошибка";
+  const reason=name==="NotAllowedError"?"Android не разрешил доступ к микрофону. Проверьте разрешение приложения.":name==="NotFoundError"?"Android не обнаружил микрофон.":name==="NotReadableError"?"WebView получил доступ, но Android не смог открыть аудиоустройство (NotReadableError). Перезапустите приложение и проверьте системный переключатель доступа к микрофону.":name==="OverconstrainedError"?"Устройство не поддержало настройки микрофона. Попробуйте ещё раз.":"Ошибка микрофона ("+name+"): "+(e?.message||"без подробностей");
+  $("voiceHint").textContent=reason;$("voiceRecord").textContent="🎙️";
+ }
+}chatOpened=true;
 function submitChat(){const t=$("chatInput").value.trim();if(!t)return;sendChat(t,"");$("chatInput").value=""}
 $("chatSend").onclick=submitChat;$("chatInput").addEventListener("keydown",e=>{if(e.key==="Enter")submitChat()});
 $("stickerRow").addEventListener("click",e=>{const b=e.target.closest("[data-sticker]");if(b)sendChat("",b.dataset.sticker)});
