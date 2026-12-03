@@ -1142,7 +1142,8 @@ function showSocialView(view){hideGlobalModal("friendsModal");hideGlobalModal("s
 $("friendsNav").onclick=()=>showSocialView("friends");$("searchNav").onclick=()=>showSocialView("search");$("ratingNav").onclick=()=>showSocialView("rating");$("profileOpen").onclick=()=>{showGlobalModal("profileModal");$("playerName").value=profile.name||name||"";$("playerAvatar").value=profile.avatar||"😀";refreshAvatarPreview()};$("friendsClose").onclick=()=>hideGlobalModal("friendsModal");$("searchClose").onclick=()=>hideGlobalModal("searchModal");$("ratingClose").onclick=()=>hideGlobalModal("ratingModal");$("friendsModal").onclick=e=>{if(e.target===$("friendsModal"))hideGlobalModal("friendsModal")};$("searchModal").onclick=e=>{if(e.target===$("searchModal"))hideGlobalModal("searchModal")};$("ratingModal").onclick=e=>{if(e.target===$("ratingModal"))hideGlobalModal("ratingModal")};
 $("friendsTab").onclick=()=>{$("friendsList").classList.remove("hidden");$("friendRequests").classList.add("hidden");$("friendsTab").classList.add("active");$("requestsTab").classList.remove("active")};$("requestsTab").onclick=()=>{$("friendRequests").classList.remove("hidden");$("friendsList").classList.add("hidden");$("requestsTab").classList.add("active");$("friendsTab").classList.remove("active")};
 $("playerSearchBtn").onclick=searchPlayers;$("playerSearchInput").addEventListener("keydown",e=>{if(e.key==="Enter")searchPlayers()});$("socialRefresh").onclick=loadFriends;
-async function handleFriendAction(e){const b=e.target.closest("[data-add-friend],[data-friend-accept],[data-friend-reject],[data-friend-remove],[data-invite-friend],[data-room-invite-accept],[data-room-invite-reject]");if(!b)return;try{if(b.dataset.addFriend){
+async function handleFriendAction(e){const b=e.target.closest("[data-add-friend],[data-friend-accept],[data-friend-reject],[data-friend-remove],[data-invite-friend],[data-room-invite-accept],[data-room-invite-reject]");if(!b)return;try{if(b.hasAttribute("data-add-friend")){
+ if(!b.dataset.addFriend)throw new Error("Не удалось определить профиль игрока. Обновите комнату и попробуйте ещё раз.");
  b.disabled=true;b.textContent="Отправляем…";
  try{
   await socialApi("/friends/request","POST",{pid:playerId,targetPid:b.dataset.addFriend});
@@ -1441,6 +1442,10 @@ function handleServerMessage(data){
  if(!data)return;
  if(data.type==="chat_history"){chatMessages=Array.isArray(data.messages)?data.messages:[];renderChat();return;}
  if(data.type==="chat_message"){chatMessages.push(data.message);if(chatMessages.length>100)chatMessages.shift();if(!chatOpened)chatUnread++;renderChat();return;}
+ if(data.type==="state_saved"&&host&&Array.isArray(data.playerIds)&&roomState?.players){
+  data.playerIds.forEach((pid,seat)=>{if(pid&&roomState.players[seat])roomState.players[seat].playerId=pid;});
+  render();return;
+ }
  if(data.type==="connected"){
   if(Number.isInteger(data.seat))mySeat=data.seat;
   reconnectAttempts=0;
