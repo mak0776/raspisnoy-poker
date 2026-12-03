@@ -506,7 +506,7 @@ export class GameRoom extends DurableObject {
         }
         this.stateQueue = (this.stateQueue || Promise.resolve()).then(async () => {
           await this.ctx.storage.put("state", nextState);
-          reply(ws, { type: "state_saved", phase: nextState.phase, turn: nextState.turn, trickCount: nextState.trick?.length || 0 });
+          reply(ws, { type: "state_saved", phase: nextState.phase, turn: nextState.turn, trickCount: nextState.trick?.length || 0, playerIds: nextState.players.map(p => p?.playerId || "") });
           // Deliver the turn/card update immediately, before the optional
           // public-room directory refresh can delay the other players.
           // Player sockets are registered with the Durable Object tag "player".
