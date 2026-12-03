@@ -918,6 +918,58 @@ button:focus-visible,.seat-card:focus-visible{outline:3px solid #ffe6a1;outline-
   #home,#publicRooms{width:100%!important}
 }
 
+
+/* Corrected lobby geometry: centered room panels and compact left navigation */
+html body main.wrap{
+  width:min(calc(100% - 32px),1240px)!important;
+  max-width:1240px!important;
+  margin-left:auto!important;
+  margin-right:auto!important;
+  padding-left:0!important;
+  padding-right:0!important;
+}
+html body main.wrap #home,
+html body main.wrap #publicRooms{
+  width:min(760px,100%)!important;
+  max-width:760px!important;
+  margin-left:auto!important;
+  margin-right:auto!important;
+}
+html body #sideMenu.side-menu{
+  position:fixed!important;
+  left:calc(50% - 380px - 128px)!important;
+  top:205px!important;
+  right:auto!important;
+  bottom:auto!important;
+  transform:none!important;
+  width:112px!important;
+  padding:7px!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:stretch!important;
+  gap:7px!important;
+  z-index:200!important;
+}
+html body #sideMenu .side-menu-btn{
+  display:block!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  padding:9px 7px!important;
+  margin:0!important;
+  text-align:center!important;
+  white-space:nowrap!important;
+  font-size:12px!important;
+  line-height:1.15!important;
+  border-radius:9px!important;
+}
+@media(max-width:900px){
+  html body #sideMenu.side-menu{left:8px!important;top:155px!important;width:100px!important}
+  html body main.wrap{width:calc(100% - 18px)!important;max-width:none!important}
+  html body main.wrap #home,html body main.wrap #publicRooms{width:100%!important;max-width:760px!important}
+  html body #sideMenu .side-menu-btn{white-space:normal!important;padding:8px 4px!important;font-size:11px!important}
+}
+
 </style></head><body><main class="wrap"><header class="brand"><h1>♠ РАСПИСНОЙ ПОКЕР ♣</h1><p>Четыре игрока · одна комната · общая игра</p></header><div id="communityStats" class="community-stats" aria-live="polite"><div><b id="registeredCount">—</b><span>Зарегистрировано</span></div><i></i><div><b id="onlineCount">—</b><span>Сейчас онлайн</span></div></div>
 <section id="home" class="panel"><div class="topline"><h2 class="section-title">Играть</h2></div><div class="row"><button id="createBtn">＋ Создать комнату</button></div><div style="height:14px"></div><label class="muted">Войти по коду комнаты</label><div class="row"><input id="roomCodeInput" class="grow" maxlength="6" placeholder="6 символов" autocapitalize="characters"><button id="joinBtn" class="secondary">Войти</button></div><div id="homeMsg" class="status hidden"></div></section><section id="publicRooms" class="panel"><div class="topline"><h2 class="section-title">Открытые комнаты</h2><button id="refreshRooms" class="secondary">Обновить</button></div><div class="muted" id="roomsUpdated">Список обновляется автоматически</div><div id="roomsList" style="display:grid;gap:10px;margin-top:12px"><div class="status">Загружаем комнаты…</div></div></section><nav id="sideMenu" class="side-menu"><button id="profileOpen" class="secondary side-menu-btn" type="button">👤 Профиль</button><button id="friendsNav" class="secondary side-menu-btn" type="button">⭐ Друзья</button><button id="searchNav" class="secondary side-menu-btn" type="button">🔎 Поиск</button></nav>
 <div id="friendsModal" class="modal hidden"><div class="modal-card social-modal-card"><section id="friendsView" class="panel"><div class="topline"><h2 class="section-title">⭐ Друзья</h2><button class="modal-close" id="friendsClose" type="button" aria-label="Закрыть">✕</button><button id="socialRefresh" class="secondary" type="button">Обновить</button></div><div class="social-tabs"><button id="friendsTab" class="social-tab active" type="button">Мои друзья</button><button id="requestsTab" class="social-tab" type="button">Заявки <span id="requestCount" class="request-count hidden">0</span></button></div><div id="roomInvitations" class="status" style="margin:10px 0">Приглашения в комнату появятся здесь.</div><div id="friendsList" class="status">Загрузка…</div><div id="friendRequests" class="status hidden">Загрузка…</div></section></div></div>
