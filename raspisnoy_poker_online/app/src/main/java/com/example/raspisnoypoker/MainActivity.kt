@@ -40,6 +40,8 @@ class MainActivity : ComponentActivity() {
         gameView = WebView(this)
         gameView.setBackgroundColor(android.graphics.Color.rgb(10, 18, 14))
         gameView.settings.javaScriptEnabled = true
+        gameView.settings.cacheMode = android.webkit.WebSettings.LOAD_NO_CACHE
+        gameView.clearCache(true)
         gameView.settings.domStorageEnabled = true
         gameView.settings.databaseEnabled = true
         gameView.settings.useWideViewPort = true
@@ -87,11 +89,8 @@ class MainActivity : ComponentActivity() {
         gameView.overScrollMode = View.OVER_SCROLL_NEVER
         setContentView(gameView)
 
-        if (savedInstanceState != null) {
-            gameView.restoreState(savedInstanceState)
-        } else {
-            gameView.loadUrl("https://mak0776.github.io/raspisnoy-poker/")
-        }
+        // Always fetch the current published game instead of restoring an old WebView page.
+        gameView.loadUrl("https://mak0776.github.io/raspisnoy-poker/?app=android&v=20261203")
 
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
