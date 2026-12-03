@@ -938,7 +938,8 @@ html body main.wrap #publicRooms{
 html body #sideMenu.side-menu{
   position:fixed!important;
   left:calc(50% - 380px - 128px)!important;
-  top:205px!important;
+  top:50%!important;
+  transform:translateY(-50%)!important;
   right:auto!important;
   bottom:auto!important;
   transform:none!important;
@@ -964,7 +965,7 @@ html body #sideMenu .side-menu-btn{
   border-radius:9px!important;
 }
 @media(max-width:900px){
-  html body #sideMenu.side-menu{left:8px!important;top:155px!important;width:112px!important}
+  html body #sideMenu.side-menu{left:8px!important;top:50%!important;transform:translateY(-50%)!important;width:112px!important}
   html body main.wrap{width:calc(100% - 18px)!important;max-width:none!important}
   html body main.wrap #home,html body main.wrap #publicRooms{width:100%!important;max-width:760px!important}
   html body #sideMenu .side-menu-btn{white-space:normal!important;padding:10px 5px!important;font-size:13px!important}
@@ -1010,6 +1011,8 @@ async function refreshCommunityStats(){
 if(name||localStorage.getItem("rp_player_name"))sendPresence(true);refreshCommunityStats();setInterval(()=>{sendPresence(true);refreshCommunityStats()},10000);window.addEventListener("focus",()=>sendPresence(true));document.addEventListener("visibilitychange",()=>{if(!document.hidden)sendPresence(true)});window.addEventListener("pagehide",()=>sendPresence(false));
 async function socialApi(path,method="GET",body=null){const r=await fetch(REALTIME_HTTP_URL+path,{method,headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined,cache:"no-store"});const d=await r.json().catch(()=>({error:"Ошибка сервера"}));if(!r.ok)throw new Error(d.error||"Ошибка "+r.status);return d}
 function socialEscape(s){return esc(String(s||""))}
+// Keep the social navigation attached to the viewport, outside any scrolling/transformed page container.
+document.body.appendChild($("sideMenu"));
 async function loadFriends(){try{const d=await socialApi("/friends?pid="+encodeURIComponent(playerId));const requests=d.requests||[],friends=d.friends||[],invites=d.invitations||[];$("requestCount").textContent=requests.length;$("requestCount").classList.toggle("hidden",!requests.length);$("friendRequests").innerHTML=requests.length?requests.map(x=>'<div class="status" style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin:6px 0"><b>'+socialEscape(x.name)+'</b><span><button data-friend-accept="'+socialEscape(x.pid)+'">Принять</button> <button class="secondary" data-friend-reject="'+socialEscape(x.pid)+'">Отклонить</button></span></div>').join(""):'<div class="muted">Входящих заявок пока нет.</div>';$("roomInvitations").innerHTML=invites.length?'<b>📨 Приглашения в комнату</b>'+invites.map(x=>'<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0"><span>'+socialEscape(x.name)+' приглашает в комнату <b>'+socialEscape(x.code)+'</b></span><span><button data-room-invite-accept="'+socialEscape(x.id)+'">Принять</button> <button class="secondary" data-room-invite-reject="'+socialEscape(x.id)+'">Отклонить</button></span></div>').join(""):'<span class="muted">Приглашений в комнату нет.</span>';$("friendsList").innerHTML=friends.length?friends.map(x=>'<div class="status" style="display:flex;justify-content:space-between;gap:8px;align-items:center;margin:6px 0;flex-wrap:wrap"><b>'+socialEscape(x.name)+'</b><span class="muted">'+(x.online?'🟢 В сети':'Не в сети')+'</span><span>'+(host&&roomState&&roomState.phase==="lobby"?'<button data-invite-friend="'+socialEscape(x.pid)+'">📨 Пригласить</button> ':'')+'<button class="danger" data-friend-remove="'+socialEscape(x.pid)+'">Удалить</button></span></div>').join(""):'<div class="muted">Пока нет друзей.</div>';}catch(e){$("friendRequests").textContent=e.message;$("friendsList").textContent=e.message}}
 async function searchPlayers(){const q=$("playerSearchInput").value.trim();const box=$("playerSearchResults");if(q.length<2){box.textContent="Введите не менее двух символов.";return}box.textContent="Ищем игроков…";try{const d=await socialApi("/players/search?q="+encodeURIComponent(q)+"&pid="+encodeURIComponent(playerId));box.innerHTML=d.players?.length?d.players.map(x=>'<div class="status" style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin:6px 0"><b>'+socialEscape(x.name)+'</b><span>'+(x.friend?'<span class="muted">Уже в друзьях</span>':x.incoming?'<span class="muted">Есть заявка</span>':x.outgoing?'<span class="muted">Заявка отправлена</span>':'<button data-add-friend="'+socialEscape(x.pid)+'">＋ Добавить</button>')+'</span></div>').join(""):'Игроки не найдены.'}catch(e){box.textContent=e.message}}
 function showSocialView(view){hideGlobalModal("friendsModal");hideGlobalModal("searchModal");$("friendsNav").classList.toggle("active",view==="friends");$("searchNav").classList.toggle("active",view==="search");if(view==="friends"){showGlobalModal("friendsModal");loadFriends()}if(view==="search"){showGlobalModal("searchModal");$("playerSearchInput").focus()}}
