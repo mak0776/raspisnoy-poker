@@ -37,7 +37,7 @@ export default {
       await this.ctx.storage.put("online_map", onlineMap);
       return Response.json({ ok: true, registered: ids.length });
     }
-    if (["/profile/save","/players/search","/friends","/friends/request","/friends/respond","/friends/remove"].includes(url.pathname)) {
+    if (["/profile/save","/players/search","/friends","/friends/request","/friends/respond","/friends/remove","/friends/invite","/friends/invite/respond"].includes(url.pathname)) {
       const lobby = env.LOBBY.get(env.LOBBY.idFromName("public-rooms"));
       const response = await lobby.fetch("https://lobby.internal" + url.pathname + url.search, { method: request.method, ...(request.method === "POST" ? { body: await request.text(), headers: { "Content-Type": "application/json" } } : {}) });
       return new Response(await response.text(), { status: response.status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
@@ -131,13 +131,15 @@ export class Lobby extends DurableObject {
     if (url.pathname === "/friends" && request.method === "GET") {
       const pid = url.searchParams.get("pid") || "";
       if (!/^[a-f0-9-]{24,64}$/i.test(pid)) return Response.json({ error: "Профиль не найден." }, { status: 400 });
-      const ids = await this.ctx.storage.get("friends:" + pid) || [], reqs = await this.ctx.storage.get("requests:" + pid) || [], onlineMap = await this.ctx.storage.get("online_map") || {};
+      const ids = await this.ctx.storage.get("friends:" + pid) || [], reqs = await this.ctx.storage.get("requests:" + pid) || [], invites = (await this.ctx.storage.get("invites:" + pid) || []).filter(x=>x.expiresAt>Date.now()), onlineMap = await this.ctx.storage.get("online_map") || {};
       const friends = [];
       for (const id of ids) { const p = await this.ctx.storage.get("player:" + id); if (p) friends.push({ pid:id, name:p.name, online:!!(onlineMap[id] && Date.now()-onlineMap[id].lastSeen<75000) }); }
       const requests = [];
       for (const r of reqs) { const p = await this.ctx.storage.get("player:" + r.pid); if (p) requests.push({ pid:r.pid, name:p.name }); }
-      return Response.json({ friends, requests }, { headers: { "Cache-Control": "no-store" } });
+      const invitations=[]; for (const inv of invites) { const sender=await this.ctx.storage.get("player:"+inv.fromPid); if(sender) invitations.push({id:inv.id,pid:inv.fromPid,name:sender.name,code:inv.code,expiresAt:inv.expiresAt}); } await this.ctx.storage.put("invites:"+pid,invites); return Response.json({ friends, requests, invitations }, { headers: { "Cache-Control": "no-store" } });
     }
+    if (url.pathname === "/friends/invite" && request.method === "POST") { const body=await request.json().catch(()=>null),pid=body?.pid||"",target=body?.targetPid||"",code=String(body?.code||"").toUpperCase(); if(!/^[a-f0-9-]{24,64}$/i.test(pid)||!/^[a-f0-9-]{24,64}$/i.test(target)||pid===target||!/^[A-Z0-9]{6}$/.test(code)) return Response.json({error:"Некорректное приглашение."},{status:400}); const mine=new Set(await this.ctx.storage.get("friends:"+pid)||[]); if(!mine.has(target)) return Response.json({error:"Приглашать можно только друзей."},{status:403}); const sender=await this.ctx.storage.get("player:"+pid),recipient=await this.ctx.storage.get("player:"+target); if(!sender||!recipient)return Response.json({error:"Игрок не найден."},{status:404}); const key="invites:"+target,items=(await this.ctx.storage.get(key)||[]).filter(x=>x.expiresAt>Date.now()&&!(x.fromPid===pid&&x.code===code)); items.push({id:crypto.randomUUID(),fromPid:pid,code,createdAt:Date.now(),expiresAt:Date.now()+10*60*1000}); await this.ctx.storage.put(key,items.slice(-20)); return Response.json({ok:true}); }
+    if (url.pathname === "/friends/invite/respond" && request.method === "POST") { const body=await request.json().catch(()=>null),pid=body?.pid||"",id=body?.inviteId||""; if(!/^[a-f0-9-]{24,64}$/i.test(pid)||typeof id!=="string")return Response.json({error:"Некорректное приглашение."},{status:400}); const key="invites:"+pid,items=await this.ctx.storage.get(key)||[],inv=items.find(x=>x.id===id&&x.expiresAt>Date.now()); if(!inv)return Response.json({error:"Приглашение истекло или уже недоступно."},{status:404}); await this.ctx.storage.put(key,items.filter(x=>x.id!==id)); return Response.json(body.accept===true?{ok:true,code:inv.code}:{ok:true}); }
     if (["/friends/request","/friends/respond","/friends/remove"].includes(url.pathname) && request.method === "POST") {
       const body = await request.json().catch(() => null), pid = body?.pid || "", target = body?.targetPid || body?.fromPid || "";
       if (!/^[a-f0-9-]{24,64}$/i.test(pid) || !/^[a-f0-9-]{24,64}$/i.test(target) || pid === target) return Response.json({ error: "Некорректный игрок." }, { status: 400 });
