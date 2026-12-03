@@ -28,7 +28,7 @@ class MainActivity : ComponentActivity() {
         val request = pendingAudioRequest
         pendingAudioRequest = null
         if (request != null) {
-            if (granted) request.grant(arrayOf(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) else request.deny()
+            if (granted && ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) request.grant(request.resources.filter { it == PermissionRequest.RESOURCE_AUDIO_CAPTURE }.toTypedArray()) else request.deny()
         }
     }
 
