@@ -292,11 +292,11 @@ export class GameRoom extends DurableObject {
     if (!name) return new Response("Player name required", { status: 400 });
 
     let connection;
+    let returningPlayer = false;
     try {
       connection = await this.withAdmissionLock(async () => {
       let meta = await this.ctx.storage.get("meta");
       let assignedSeat = 0;
-      let returningPlayer = false;
       if (role === "host") {
         if (this.ctx.getWebSockets("host").some((ws) => ws.readyState === WebSocket.OPEN)) throw new Error("В этой комнате уже есть ведущий.");
         if (takeover) {
