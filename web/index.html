@@ -1643,9 +1643,10 @@ if("serviceWorker" in navigator && (location.protocol==="https:" || location.hos
 </script>
 
 <style id="android-compact-menu-style">
-body.android-app #sideMenu{display:none!important;position:fixed!important;left:12px!important;top:calc(env(safe-area-inset-top,0px) + 62px)!important;right:auto!important;bottom:auto!important;transform:none!important;width:min(230px,calc(100vw - 24px))!important;padding:10px!important;z-index:10001!important;flex-direction:column!important;background:#081b13!important;border:1px solid #b99a5c!important;border-radius:13px!important;box-shadow:0 12px 32px #000b!important}
-body.android-app #sideMenu.android-menu-open{display:flex!important}
-body.android-app #sideMenu .side-menu-btn{width:100%!important;text-align:left!important;padding:12px 13px!important;font-size:15px!important}
+/* Android: the old sidebar is fully hidden until the hamburger is tapped. */
+body.android-app #sideMenu{display:none!important;visibility:hidden!important;opacity:0!important;pointer-events:none!important;position:fixed!important;left:12px!important;top:calc(env(safe-area-inset-top,0px) + 62px)!important;right:auto!important;bottom:auto!important;transform:translateY(-6px)!important;width:min(210px,calc(100vw - 24px))!important;max-width:210px!important;padding:8px!important;z-index:10001!important;flex-direction:column!important;gap:6px!important;background:#081b13!important;border:1px solid #b99a5c!important;border-radius:13px!important;box-shadow:0 12px 32px #000b!important;transition:opacity .12s ease,transform .12s ease!important}
+body.android-app #sideMenu.android-menu-open{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;transform:translateY(0)!important}
+body.android-app #sideMenu .side-menu-btn{display:block!important;width:100%!important;text-align:left!important;padding:10px 12px!important;font-size:14px!important;min-height:40px!important}
 body.android-app #androidMenuToggle{display:flex!important;position:fixed!important;left:12px!important;top:calc(env(safe-area-inset-top,0px) + 10px)!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;padding:0!important;margin:0!important;align-items:center!important;justify-content:center!important;flex-direction:column!important;gap:4px!important;border-radius:9px!important;border:1px solid #b99a5c!important;background:linear-gradient(145deg,#294b3a,#10291d)!important;box-shadow:0 4px 14px #0009!important;z-index:10002!important}
 body.android-app #androidMenuToggle span{display:block!important;width:21px!important;height:2px!important;border-radius:2px!important;background:#f3d996!important;flex:none!important}
 body.android-app.game-active #androidMenuToggle,body.android-app.game-active #sideMenu{display:none!important}
@@ -1661,8 +1662,24 @@ body.android-app.game-active #androidMenuToggle,body.android-app.game-active #si
  toggle.setAttribute("aria-label","Открыть меню");toggle.setAttribute("aria-expanded","false");
  toggle.innerHTML="<span></span><span></span><span></span>";
  document.body.appendChild(toggle);
- const close=()=>{menu.classList.remove("android-menu-open");toggle.setAttribute("aria-expanded","false");};
- toggle.addEventListener("click",e=>{e.stopPropagation();const open=!menu.classList.contains("android-menu-open");menu.classList.toggle("android-menu-open",open);toggle.setAttribute("aria-expanded",String(open));});
+ const close=()=>{
+   menu.classList.remove("android-menu-open");
+   menu.style.setProperty("display","none","important");
+   menu.style.setProperty("visibility","hidden","important");
+   menu.style.setProperty("opacity","0","important");
+   menu.style.setProperty("pointer-events","none","important");
+   toggle.setAttribute("aria-expanded","false");
+ };
+ const open=()=>{
+   menu.classList.add("android-menu-open");
+   menu.style.setProperty("display","flex","important");
+   menu.style.setProperty("visibility","visible","important");
+   menu.style.setProperty("opacity","1","important");
+   menu.style.setProperty("pointer-events","auto","important");
+   toggle.setAttribute("aria-expanded","true");
+ };
+ close();
+ toggle.addEventListener("click",e=>{e.stopPropagation();menu.classList.contains("android-menu-open")?close():open();});
  menu.addEventListener("click",e=>{if(e.target.closest("button"))close();});
  document.addEventListener("click",e=>{if(!menu.contains(e.target)&&!toggle.contains(e.target))close();});
  document.addEventListener("keydown",e=>{if(e.key==="Escape")close();});
