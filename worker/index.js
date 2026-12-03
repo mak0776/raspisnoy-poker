@@ -163,8 +163,19 @@ export class Lobby extends DurableObject {
     if (["/friends/request","/friends/respond","/friends/remove"].includes(url.pathname) && request.method === "POST") {
       const body = await request.json().catch(() => null), pid = body?.pid || "", target = body?.targetPid || body?.fromPid || "";
       if (!/^[a-f0-9-]{24,64}$/i.test(pid) || !/^[a-f0-9-]{24,64}$/i.test(target) || pid === target) return Response.json({ error: "Некорректный игрок." }, { status: 400 });
-      const me = await this.ctx.storage.get("player:" + pid), other = await this.ctx.storage.get("player:" + target);
-      if (!me || !other) return Response.json({ error: "Игрок не найден." }, { status: 404 });
+      let me = await this.ctx.storage.get("player:" + pid), other = await this.ctx.storage.get("player:" + target);
+      // Register seated players whose permanent IDs exist before their social profiles.
+      const ownName = String(body?.name || "").trim().slice(0,18);
+      const targetName = String(body?.targetName || "").trim().slice(0,18);
+      if (!me && ownName.length >= 2) {
+        me = { pid, name: ownName, normalized: ownName.toLocaleLowerCase("ru-RU"), createdAt: Date.now(), updatedAt: Date.now() };
+        await this.ctx.storage.put("player:" + pid, me);
+      }
+      if (!other && targetName.length >= 2) {
+        other = { pid: target, name: targetName, normalized: targetName.toLocaleLowerCase("ru-RU"), createdAt: Date.now(), updatedAt: Date.now() };
+        await this.ctx.storage.put("player:" + target, other);
+      }
+      if (!me || !other) return Response.json({ error: "Не удалось найти профиль игрока. Попросите обоих игроков сохранить профиль и повторите попытку." }, { status: 404 });
       const myFriends = new Set(await this.ctx.storage.get("friends:" + pid) || []), theirFriends = new Set(await this.ctx.storage.get("friends:" + target) || []);
       if (url.pathname === "/friends/request") {
         if (myFriends.has(target)) return Response.json({ error: "Игрок уже в друзьях." }, { status: 409 });
