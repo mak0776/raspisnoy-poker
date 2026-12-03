@@ -37,6 +37,11 @@ export default {
       await this.ctx.storage.put("online_map", onlineMap);
       return Response.json({ ok: true, registered: ids.length });
     }
+    if (["/profile/save","/players/search","/friends","/friends/request","/friends/respond","/friends/remove"].includes(url.pathname)) {
+      const lobby = env.LOBBY.get(env.LOBBY.idFromName("public-rooms"));
+      const response = await lobby.fetch("https://lobby.internal" + url.pathname + url.search, { method: request.method, ...(request.method === "POST" ? { body: await request.text(), headers: { "Content-Type": "application/json" } } : {}) });
+      return new Response(await response.text(), { status: response.status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+    }
     if (url.pathname === "/profile" && request.method === "GET") {
       const lobby = env.LOBBY.get(env.LOBBY.idFromName("public-rooms"));
       const response = await lobby.fetch("https://lobby.internal/profile?pid=" + encodeURIComponent(url.searchParams.get("pid") || ""));
@@ -82,6 +87,12 @@ export class Lobby extends DurableObject {
     if (url.pathname === "/presence" && request.method === "POST") {
       const body = await request.json().catch(() => null);
       if (!body || !/^[a-f0-9-]{24,64}$/i.test(body.pid || "") || typeof body.name !== "string" || !body.name.trim()) return Response.json({ error: "Invalid presence" }, { status: 400 });
+      const normalized = body.name.trim().slice(0,18).toLocaleLowerCase("ru-RU");
+      for (const [key, value] of await this.ctx.storage.list({ prefix: "player:" })) {
+        if (key !== "player:" + body.pid && value?.normalized === normalized) return Response.json({ error: "Этот ник уже занят. Выберите другой." }, { status: 409 });
+      }
+      const oldProfile = await this.ctx.storage.get("player:" + body.pid) || {};
+      await this.ctx.storage.put("player:" + body.pid, { pid: body.pid, name: body.name.trim().slice(0,18), normalized, createdAt: oldProfile.createdAt || Date.now(), updatedAt: Date.now() });
       const ids = await this.ctx.storage.get("registered_ids") || [];
       if (!ids.includes(body.pid)) { ids.push(body.pid); await this.ctx.storage.put("registered_ids", ids); }
       const onlineMap = await this.ctx.storage.get("online_map") || {};
@@ -89,6 +100,70 @@ export class Lobby extends DurableObject {
       else onlineMap[body.pid] = { pid: body.pid, name: body.name.trim().slice(0,18), lastSeen: Date.now() };
       await this.ctx.storage.put("online_map", onlineMap);
       return Response.json({ ok: true, registered: ids.length });
+    }
+    if (url.pathname === "/profile/save" && request.method === "POST") {
+      const body = await request.json().catch(() => null);
+      const pid = body?.pid || "", name = String(body?.name || "").trim().slice(0,18);
+      if (!/^[a-f0-9-]{24,64}$/i.test(pid) || name.length < 2) return Response.json({ error: "Ник должен содержать минимум 2 символа." }, { status: 400 });
+      const normalized = name.toLocaleLowerCase("ru-RU");
+      for (const [key, value] of await this.ctx.storage.list({ prefix: "player:" })) {
+        if (key !== "player:" + pid && String(value?.normalized || "") === normalized) return Response.json({ error: "Этот ник уже занят. Выберите другой." }, { status: 409 });
+      }
+      const old = await this.ctx.storage.get("player:" + pid) || {};
+      await this.ctx.storage.put("player:" + pid, { pid, name, normalized, createdAt: old.createdAt || Date.now(), updatedAt: Date.now() });
+      return Response.json({ ok: true, name });
+    }
+    if (url.pathname === "/players/search" && request.method === "GET") {
+      const q = String(url.searchParams.get("q") || "").trim().toLocaleLowerCase("ru-RU"), pid = url.searchParams.get("pid") || "";
+      if (q.length < 2 || !/^[a-f0-9-]{24,64}$/i.test(pid)) return Response.json({ players: [] });
+      const mine = new Set(await this.ctx.storage.get("friends:" + pid) || []);
+      const outgoing = new Set(await this.ctx.storage.get("outgoing:" + pid) || []);
+      const incoming = new Set((await this.ctx.storage.get("requests:" + pid) || []).map(x => x.pid));
+      const onlineMap = await this.ctx.storage.get("online_map") || {};
+      const all = await this.ctx.storage.list({ prefix: "player:" });
+      const players = [];
+      for (const [, p] of all) if (p?.pid !== pid && p?.normalized?.includes(q)) {
+        players.push({ pid: p.pid, name: p.name, friend: mine.has(p.pid), outgoing: outgoing.has(p.pid), incoming: incoming.has(p.pid), online: !!(onlineMap[p.pid] && Date.now()-onlineMap[p.pid].lastSeen<75000) });
+      }
+      players.sort((a,b)=>(Number(b.online)-Number(a.online))||a.name.localeCompare(b.name,"ru"));
+      return Response.json({ players: players.slice(0,20) }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (url.pathname === "/friends" && request.method === "GET") {
+      const pid = url.searchParams.get("pid") || "";
+      if (!/^[a-f0-9-]{24,64}$/i.test(pid)) return Response.json({ error: "Профиль не найден." }, { status: 400 });
+      const ids = await this.ctx.storage.get("friends:" + pid) || [], reqs = await this.ctx.storage.get("requests:" + pid) || [], onlineMap = await this.ctx.storage.get("online_map") || {};
+      const friends = [];
+      for (const id of ids) { const p = await this.ctx.storage.get("player:" + id); if (p) friends.push({ pid:id, name:p.name, online:!!(onlineMap[id] && Date.now()-onlineMap[id].lastSeen<75000) }); }
+      const requests = [];
+      for (const r of reqs) { const p = await this.ctx.storage.get("player:" + r.pid); if (p) requests.push({ pid:r.pid, name:p.name }); }
+      return Response.json({ friends, requests }, { headers: { "Cache-Control": "no-store" } });
+    }
+    if (["/friends/request","/friends/respond","/friends/remove"].includes(url.pathname) && request.method === "POST") {
+      const body = await request.json().catch(() => null), pid = body?.pid || "", target = body?.targetPid || body?.fromPid || "";
+      if (!/^[a-f0-9-]{24,64}$/i.test(pid) || !/^[a-f0-9-]{24,64}$/i.test(target) || pid === target) return Response.json({ error: "Некорректный игрок." }, { status: 400 });
+      const me = await this.ctx.storage.get("player:" + pid), other = await this.ctx.storage.get("player:" + target);
+      if (!me || !other) return Response.json({ error: "Игрок не найден." }, { status: 404 });
+      const myFriends = new Set(await this.ctx.storage.get("friends:" + pid) || []), theirFriends = new Set(await this.ctx.storage.get("friends:" + target) || []);
+      if (url.pathname === "/friends/request") {
+        if (myFriends.has(target)) return Response.json({ error: "Игрок уже в друзьях." }, { status: 409 });
+        const outgoing = new Set(await this.ctx.storage.get("outgoing:" + pid) || []);
+        if (outgoing.has(target)) return Response.json({ error: "Заявка уже отправлена." }, { status: 409 });
+        const incoming = await this.ctx.storage.get("requests:" + target) || [];
+        if (incoming.some(x=>x.pid===pid)) return Response.json({ error: "Заявка уже отправлена." }, { status: 409 });
+        incoming.push({ pid, createdAt: Date.now() }); outgoing.add(target);
+        await this.ctx.storage.put("requests:" + target, incoming); await this.ctx.storage.put("outgoing:" + pid, [...outgoing]);
+        return Response.json({ ok:true });
+      }
+      if (url.pathname === "/friends/respond") {
+        const incoming = await this.ctx.storage.get("requests:" + pid) || [], found = incoming.some(x=>x.pid===target);
+        if (!found) return Response.json({ error: "Заявка уже недоступна." }, { status: 404 });
+        await this.ctx.storage.put("requests:" + pid, incoming.filter(x=>x.pid!==target));
+        const outgoing = new Set(await this.ctx.storage.get("outgoing:" + target) || []); outgoing.delete(pid); await this.ctx.storage.put("outgoing:" + target,[...outgoing]);
+        if (body.accept === true) { myFriends.add(target); theirFriends.add(pid); await this.ctx.storage.put("friends:" + pid,[...myFriends]); await this.ctx.storage.put("friends:" + target,[...theirFriends]); }
+        return Response.json({ ok:true });
+      }
+      myFriends.delete(target); theirFriends.delete(pid); await this.ctx.storage.put("friends:" + pid,[...myFriends]); await this.ctx.storage.put("friends:" + target,[...theirFriends]);
+      return Response.json({ ok:true });
     }
     if (url.pathname === "/profile" && request.method === "GET") {
       const pid = new URL(request.url).searchParams.get("pid") || "";
