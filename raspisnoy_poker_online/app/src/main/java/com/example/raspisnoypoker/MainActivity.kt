@@ -90,6 +90,7 @@ class MainActivity : ComponentActivity() {
         setContentView(gameView)
 
         // Always fetch the current published game instead of restoring an old WebView page.
+        // Build refresh marker: include latest web game changes in the Android package build.
         gameView.loadUrl("https://mak0776.github.io/raspisnoy-poker/?app=android&v=20261203")
 
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
