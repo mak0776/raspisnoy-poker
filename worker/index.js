@@ -37,7 +37,7 @@ export default {
       await this.ctx.storage.put("online_map", onlineMap);
       return Response.json({ ok: true, registered: ids.length });
     }
-    if (["/profile/save","/players/search","/friends","/friends/request","/friends/respond","/friends/remove","/friends/invite","/friends/invite/respond"].includes(url.pathname)) {
+    if (["/profile/save","/players/search","/friends","/friends/request","/friends/respond","/friends/remove","/friends/invite","/friends/invite/respond","/rating"].includes(url.pathname)) {
       const lobby = env.LOBBY.get(env.LOBBY.idFromName("public-rooms"));
       const response = await lobby.fetch("https://lobby.internal" + url.pathname + url.search, { method: request.method, ...(request.method === "POST" ? { body: await request.text(), headers: { "Content-Type": "application/json" } } : {}) });
       return new Response(await response.text(), { status: response.status, headers: { ...cors, "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
@@ -173,6 +173,20 @@ export class Lobby extends DurableObject {
       const stats = await this.ctx.storage.get("profile:" + pid) || { games: 0, wins: 0, losses: 0, draws: 0, pointsWon: 0, pointsLost: 0, netPoints: 0 };
       return Response.json(stats, { headers: { "Cache-Control": "no-store" } });
     }
+    if (url.pathname === "/rating" && request.method === "GET") {
+      const pid = url.searchParams.get("pid") || "";
+      if (!/^[a-f0-9-]{24,64}$/i.test(pid)) return Response.json({ error: "Профиль не найден." }, { status: 400 });
+      const ids = [...new Set([...(await this.ctx.storage.get("friends:" + pid) || []), pid])];
+      const players = [];
+      for (const id of ids) {
+        const profile = await this.ctx.storage.get("player:" + id);
+        if (!profile) continue;
+        const stats = await this.ctx.storage.get("profile:" + id) || {};
+        players.push({ pid: id, name: profile.name || stats.playerName || "Игрок", rating: Math.max(0, Math.trunc(Number(stats.ratingPoints) || 0)), isMe: id === pid });
+      }
+      players.sort((a,b) => b.rating-a.rating || (a.isMe?-1:b.isMe?1:0) || a.name.localeCompare(b.name,"ru"));
+      return Response.json({ players }, { headers: { "Cache-Control": "no-store" } });
+    }
     if (url.pathname === "/record" && request.method === "POST") {
       const body = await request.json().catch(() => null);
       if (!body || typeof body.gameId !== "string" || !Array.isArray(body.players)) return Response.json({ error: "Invalid result" }, { status: 400 });
@@ -182,17 +196,25 @@ export class Lobby extends DurableObject {
       const tied = clean.filter(p => Number(p.score) === max).length > 1;
       for (const p of clean) {
         const key = "profile:" + p.id;
-        const stats = await this.ctx.storage.get(key) || { games: 0, wins: 0, losses: 0, draws: 0, pointsWon: 0, pointsLost: 0, netPoints: 0, recentGames: [] };
-        if ((stats.recentGames || []).includes(body.gameId)) continue;
+        const stats = await this.ctx.storage.get(key) || { games: 0, wins: 0, losses: 0, draws: 0, pointsWon: 0, pointsLost: 0, netPoints: 0, recentGames: [], ratingPoints: 0, ratingGames: [] };
         const score = Math.trunc(Number(p.score));
-        stats.games++;
-        if (score === max && tied) stats.draws++;
-        else if (score === max) stats.wins++;
-        else stats.losses++;
-        stats.pointsWon += Math.max(0, score);
-        stats.pointsLost += Math.max(0, -score);
-        stats.netPoints += score;
-        stats.recentGames = [...(stats.recentGames || []), body.gameId].slice(-100);
+        const place = 1 + clean.filter(other => Number(other.score) > Number(p.score)).length;
+        const award = [50,30,10,0][Math.min(3,place-1)];
+        const ratingGames = stats.ratingGames || [];
+        if (!ratingGames.includes(body.gameId)) {
+          stats.ratingPoints = Math.max(0, Math.trunc(Number(stats.ratingPoints) || 0)) + award;
+          stats.ratingGames = [...ratingGames, body.gameId];
+        }
+        if (!(stats.recentGames || []).includes(body.gameId)) {
+          stats.games++;
+          if (score === max && tied) stats.draws++;
+          else if (score === max) stats.wins++;
+          else stats.losses++;
+          stats.pointsWon += Math.max(0, score);
+          stats.pointsLost += Math.max(0, -score);
+          stats.netPoints += score;
+          stats.recentGames = [...(stats.recentGames || []), body.gameId].slice(-100);
+        }
         stats.playerName = String(p.name || "Игрок").slice(0, 18);
         await this.ctx.storage.put(key, stats);
       }
