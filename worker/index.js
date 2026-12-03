@@ -355,9 +355,9 @@ export class GameRoom extends DurableObject {
               .map((ws) => ws.deserializeAttachment()?.seat)
               .filter((seat) => Number.isInteger(seat) && seat >= 1 && seat <= 3)
           );
-          for (let candidate = 1; candidate <= 3; candidate++) {
-            if (meta.players?.[candidate]?.name) occupied.add(candidate);
-          }
+          // A seat is occupied only while its player has an active socket.
+          // Stored names may belong to disconnected players or auto-filled bots;
+          // counting those stale records prevents a new fourth player from joining.
           const seat = [1, 2, 3].find((candidate) => !occupied.has(candidate));
           if (seat === undefined) throw new Error("В комнате нет свободных мест.");
           assignedSeat = seat;
