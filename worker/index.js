@@ -198,7 +198,8 @@ export class Lobby extends DurableObject {
         const key = "profile:" + p.id;
         const stats = await this.ctx.storage.get(key) || { games: 0, wins: 0, losses: 0, draws: 0, pointsWon: 0, pointsLost: 0, netPoints: 0, recentGames: [], ratingPoints: 0, ratingGames: [] };
         const score = Math.trunc(Number(p.score));
-        const place = 1 + clean.filter(other => Number(other.score) > Number(p.score)).length;
+        const submittedPlace = Number(p.place);
+        const place = Number.isInteger(submittedPlace) && submittedPlace >= 1 && submittedPlace <= 4 ? submittedPlace : 1 + clean.filter(other => Number(other.score) > Number(p.score)).length;
         const award = [50,30,10,0][Math.min(3,place-1)];
         const ratingGames = stats.ratingGames || [];
         if (!ratingGames.includes(body.gameId)) {
