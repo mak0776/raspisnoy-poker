@@ -1818,3 +1818,26 @@ body.compact-menu.game-active #compactMenuToggle,body.compact-menu.game-active #
 </style>
 
 <!-- Refresh Pages deployment for the friends rating leaderboard -->
+
+<style>
+
+/* Large, high-contrast trump marker stays visible while players are bidding. */
+.felt-table .trump-display{z-index:12030!important;filter:drop-shadow(0 9px 16px #00150cdd)}
+.felt-table .trump-card{width:88px!important;height:128px!important;gap:8px!important;border-width:3px!important;box-shadow:inset 0 0 0 4px #fff8,0 10px 24px #000c,0 0 0 5px #d5b66d44!important}
+.felt-table .trump-card small{font-size:12px!important;letter-spacing:.14em!important}
+.felt-table .trump-card b{font-size:62px!important;line-height:1!important}
+.felt-table .trump-card strong{font-size:13px!important;font-weight:900!important}
+@media(max-width:760px){
+ .felt-table .trump-display{z-index:12030!important}
+ .felt-table .trump-card{width:64px!important;height:92px!important;gap:5px!important}
+ .felt-table .trump-card small{font-size:9px!important}
+ .felt-table .trump-card b{font-size:46px!important}
+ .felt-table .trump-card strong{font-size:10px!important}
+}
+@media(max-width:430px){
+ .felt-table .trump-card{width:56px!important;height:80px!important;gap:4px!important}
+ .felt-table .trump-card small{font-size:8px!important}
+ .felt-table .trump-card b{font-size:40px!important}
+ .felt-table .trump-card strong{font-size:9px!important}
+}
+</style>
